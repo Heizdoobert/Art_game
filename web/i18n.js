@@ -1,0 +1,186 @@
+// Mọi chữ giao diện của hai ngôn ngữ. Phần tử mang khóa trong data-i18n (chữ) hoặc data-i18n-label
+// (aria-label và title); tham số nằm trong data-i18n-params, giá trị '@khóa' được dịch tiếp.
+import { LANGS } from '../shared/config.js';
+
+export const STR = {
+  vi: {
+    lang: 'Ngôn ngữ', loading: 'Đang kết nối...',
+    reconnecting: 'Mất kết nối. Đang thử lại...',
+    lead: 'Mỗi người tự vẽ một mảnh.',
+    pitch: '2 đến 4 người lạ, một bức tranh. Không ai xem được cho đến khi hết giờ.',
+    play: 'Vẽ cùng người lạ', invite: 'Rủ bạn bè vào phòng riêng', noSignup: '40 giây. Không cần đăng ký.',
+    home: 'Về trang đầu', dismiss: 'Đóng thông báo',
+    searching: 'Đang tìm người vẽ cùng', waitedFor: 'Đã chờ {s} giây',
+    savedSoon: 'Nếu không ai vào trong {s} giây nữa, bạn sẽ được ghép với nửa tranh đã lưu (không phải người đang online).',
+    savedNow: 'Đang lấy một nửa tranh đã lưu cho bạn (không phải người đang online).',
+    noSaved: 'Chưa có nửa tranh nào được lưu, nên bạn sẽ chờ người thật.',
+    cancel: 'Hủy', you: 'Bạn', waiting: 'Đang chờ', player: 'Người chơi',
+    lobby: 'Phòng riêng', roomCode: 'Mã phòng', roomLink: 'Liên kết mời', copy: 'Sao chép', copied: 'Đã sao chép liên kết.',
+    copyFailed: 'Không sao chép được. Hãy chọn liên kết và sao chép.',
+    lobbyCount: 'Đang có {count} trên 4 người', lobbyHost: 'Bạn là chủ phòng. Bấm bắt đầu khi có từ 2 người.',
+    lobbyGuest: 'Chờ chủ phòng bắt đầu.', lobbyExpires: 'Phòng hết hạn sau {time}', start: 'Bắt đầu', leave: 'Rời phòng',
+    found: 'Đã tìm thấy {count} người', startsIn: 'Bắt đầu sau {s}',
+    seconds: 'giây', tenLeft: 'Còn 10 giây.', timeUp: 'Hết giờ.',
+    roundStart: 'Bắt đầu vẽ. Đề: {prompt}. Mảnh của bạn: {pos}.',
+    yourPiece: 'Bạn: {pos}', canvas: 'Khung vẽ mảnh của bạn. Vẽ bằng chuột, bút hoặc ngón tay.',
+    dashed: 'Cạnh gạch đứt nối với mảnh khác',
+    withSaved: 'Ghép với nửa tranh đã lưu', withSeed: 'Ghép với hình mẫu của game',
+    savedTag: 'Nửa đã lưu', seedTag: 'Hình mẫu',
+    'pos.2.0': 'nửa trái', 'pos.2.1': 'nửa phải', 'pos.3.0': 'dải trên', 'pos.3.1': 'dải giữa', 'pos.3.2': 'dải dưới',
+    'pos.4.0': 'trên trái', 'pos.4.1': 'trên phải', 'pos.4.2': 'dưới trái', 'pos.4.3': 'dưới phải',
+    colours: 'Màu', brushes: 'Cỡ cọ', brush: 'Cọ cỡ {n}', eraser: 'Tẩy', undo: 'Hoàn tác', clear: 'Xóa hết',
+    'color.1': 'Đen', 'color.2': 'Đỏ', 'color.3': 'Cam', 'color.4': 'Vàng', 'color.5': 'Xanh lá', 'color.6': 'Xanh dương', 'color.7': 'Hồng', 'color.8': 'Nâu',
+    done: 'Tôi vẽ xong', notDone: 'Vẽ tiếp', players: 'Người trong phòng',
+    'status.drawing': 'đang vẽ', 'status.done': 'đã xong', 'status.offline': 'mất kết nối', 'status.left': 'đã rời',
+    waitOthers: 'Bạn đã xong. Đang chờ người khác.', closing: 'Hết giờ. Đang ghép tranh...',
+    someoneLeft: 'Một người đã rời. Bạn cứ vẽ tiếp.',
+    limit: 'Đã hết chỗ cho nét mới. Hoàn tác để lấy lại chỗ.',
+    byStrangers: '{count} người cùng vẽ.', yours: 'Mảnh của bạn: {pos}.',
+    savedExplain: 'Không có người đang chờ, nên {pos} là tranh đã lưu của một người chơi trước đây.',
+    seedExplain: 'Không có người đang chờ, nên {pos} là hình mẫu của game.',
+    'kind.left': 'Đã rời', 'kind.removed': 'Mảnh đã gỡ', allRemoved: 'Mọi mảnh của tranh này đã được gỡ.',
+    picture: 'Tranh ghép của đề: {prompt}', linkTitle: 'Tranh đã ghép',
+    rematch: 'Chơi lại', next: 'Tiếp', votes: '{votes}/{of} người muốn chơi lại. Còn {s} giây.', voted: 'Đang chờ người khác',
+    download: 'Tải ảnh PNG', share: 'Chia sẻ liên kết', report: 'Báo cáo', block: 'Chặn người vẽ {pos}', blockTitle: 'Không muốn gặp lại?',
+    blocked: 'Đã chặn. Hai người sẽ không được ghép với nhau nữa.',
+    remove: 'Gỡ mảnh của tôi', removeAsk: 'Gỡ hẳn mảnh của bạn? Không hoàn tác được.',
+    removeMore: 'Nét vẽ bị xóa ở mọi nơi, kể cả tranh đã ghép với nửa bạn cho lưu. PNG người khác đã tải thì không thu hồi được.',
+    removeYes: 'Gỡ hẳn', removed: 'Đã gỡ mảnh của bạn. Ai mở liên kết cũng chỉ thấy khung trống.',
+    reuse: 'Cho phép dùng lại nửa tranh của tôi',
+    reuseWhy: 'Người chơi một mình có thể được ghép với nửa này, hiện ẩn danh. Bạn rút được bất cứ lúc nào từ trình duyệt này.',
+    reuseDiff: 'Rút chỉ dừng việc dùng tiếp, tranh đã ghép giữ nguyên. Muốn xóa nét ở mọi nơi thì dùng "Gỡ mảnh của tôi".',
+    halfSaved: 'Đã lưu nửa tranh của bạn.', halfWithdrawn: 'Đã rút. Nửa này không còn được dùng cho người mới.',
+    noLink: 'Tranh này không có liên kết (chưa lưu được hoặc đang bị ẩn). Bạn vẫn tải ảnh về được.',
+    reportTitle: 'Báo cáo tranh này', reportPiece: 'Mảnh nào', reportReason: 'Lý do', send: 'Gửi báo cáo',
+    reported: 'Đã gửi báo cáo. Tranh được ẩn chờ xem lại.',
+    'reason.sexual': 'Nội dung tình dục', 'reason.hate': 'Thù ghét', 'reason.harassment': 'Quấy rối', 'reason.personal_info': 'Thông tin cá nhân', 'reason.other': 'Lý do khác',
+    'idle.cancelled': 'Đã hủy.', 'idle.replaced': 'Trò chơi đang mở ở tab khác.',
+    'idle.rematch_failed': 'Không đủ người chơi lại. Bấm "Tiếp" để tìm phòng mới.',
+    'idle.rematch_missed': 'Những người khác đã chơi tiếp.', 'idle.expired': 'Phòng đã hết hạn.',
+    'error.version': 'Trò chơi vừa được cập nhật. Hãy tải lại trang.',
+    'error.bad_message': 'Có lỗi khi gửi dữ liệu. Hãy tải lại trang.',
+    'error.bad_op': 'Một nét chưa gửi được. Đang gửi lại.',
+    'error.wrong_state': 'Lúc này không làm được việc đó.',
+    'error.rate_limited': 'Bạn thao tác quá nhanh. Chờ một chút.',
+    'error.room_unavailable': 'Không vào được phòng này.',
+    'error.bad_request': 'Yêu cầu không hợp lệ.', 'error.forbidden': 'Bạn không có quyền làm việc đó.',
+    'error.not_found': 'Không tìm thấy tranh này.', 'error.network': 'Không kết nối được máy chủ. Hãy thử lại.',
+    lost: 'Vòng chơi không còn nữa.', lastPicture: 'Xem bức tranh vừa rồi', useHere: 'Chơi ở tab này', reload: 'Tải lại',
+  },
+  en: {
+    lang: 'Language', loading: 'Connecting...',
+    reconnecting: 'Connection lost. Trying again...',
+    lead: 'So everyone draws one piece, alone.',
+    pitch: '2 to 4 strangers, one picture. Nobody sees it until time is up.',
+    play: 'Draw with strangers', invite: 'Invite friends to a room', noSignup: '40 seconds. No signup.',
+    home: 'Home', dismiss: 'Dismiss',
+    searching: 'Looking for people to draw with', waitedFor: 'Waiting for {s} s',
+    savedSoon: 'If nobody joins in {s} s you get a saved half (not a person who is online).',
+    savedNow: 'Fetching a saved half for you (not a person who is online).',
+    noSaved: 'No half has been saved yet, so you will wait for real people.',
+    cancel: 'Cancel', you: 'You', waiting: 'Waiting', player: 'Player',
+    lobby: 'Private room', roomCode: 'Room code', roomLink: 'Invite link', copy: 'Copy', copied: 'Link copied.',
+    copyFailed: 'Could not copy. Select the link and copy it.',
+    lobbyCount: '{count} of 4 are here', lobbyHost: 'You are the host. Start when at least 2 are here.',
+    lobbyGuest: 'Waiting for the host to start.', lobbyExpires: 'Room expires in {time}', start: 'Start', leave: 'Leave room',
+    found: 'Found {count} players', startsIn: 'Starting in {s}',
+    seconds: 'sec', tenLeft: '10 seconds left.', timeUp: 'Time is up.',
+    roundStart: 'Draw now. Prompt: {prompt}. Your piece: {pos}.',
+    yourPiece: 'You: {pos}', canvas: 'Canvas for your piece. Draw with a mouse, pen or finger.',
+    dashed: 'Dashed edges meet the other pieces',
+    withSaved: 'Paired with a saved half', withSeed: 'Paired with a game sample',
+    savedTag: 'Saved half', seedTag: 'Sample',
+    'pos.2.0': 'left half', 'pos.2.1': 'right half', 'pos.3.0': 'top strip', 'pos.3.1': 'middle strip', 'pos.3.2': 'bottom strip',
+    'pos.4.0': 'top left', 'pos.4.1': 'top right', 'pos.4.2': 'bottom left', 'pos.4.3': 'bottom right',
+    colours: 'Colour', brushes: 'Brush size', brush: 'Brush {n}', eraser: 'Eraser', undo: 'Undo', clear: 'Clear',
+    'color.1': 'Black', 'color.2': 'Red', 'color.3': 'Orange', 'color.4': 'Yellow', 'color.5': 'Green', 'color.6': 'Blue', 'color.7': 'Pink', 'color.8': 'Brown',
+    done: 'I am done', notDone: 'Keep drawing', players: 'Players',
+    'status.drawing': 'drawing', 'status.done': 'done', 'status.offline': 'disconnected', 'status.left': 'left',
+    waitOthers: 'You are done. Waiting for the others.', closing: 'Time is up. Joining the pieces...',
+    someoneLeft: 'Someone left. Keep drawing.',
+    limit: 'No room for more strokes. Undo to free some.',
+    byStrangers: 'Drawn by {count}.', yours: 'Yours is the {pos}.',
+    savedExplain: 'Nobody else was waiting, so the {pos} is a saved drawing from an earlier player.',
+    seedExplain: 'Nobody else was waiting, so the {pos} is a sample drawing from the game.',
+    'kind.left': 'Left early', 'kind.removed': 'Piece removed', allRemoved: 'Every piece of this picture was removed.',
+    picture: 'Joined picture for: {prompt}', linkTitle: 'A joined picture',
+    rematch: 'Rematch', next: 'Next', votes: '{votes}/{of} want a rematch. {s} s left.', voted: 'Waiting for others',
+    download: 'Download PNG', share: 'Share link', report: 'Report', block: 'Block who drew the {pos}', blockTitle: 'Rather not meet again?',
+    blocked: 'Blocked. You two will not be matched again.',
+    remove: 'Remove my piece', removeAsk: 'Remove your piece for good? This cannot be undone.',
+    removeMore: 'The strokes are deleted everywhere, including pictures paired with your saved half. PNG files others downloaded cannot be recalled.',
+    removeYes: 'Remove for good', removed: 'Your piece is removed. Anyone opening the link sees the blank.',
+    reuse: 'Let my half be reused',
+    reuseWhy: 'A player on their own may be paired with it, shown anonymously. You can withdraw it any time from this browser.',
+    reuseDiff: 'Withdrawing only stops further use; pictures already made stay. To erase the strokes everywhere, use "Remove my piece".',
+    halfSaved: 'Your half is saved.', halfWithdrawn: 'Withdrawn. It will not be used for anyone new.',
+    noLink: 'This picture has no link (it could not be saved, or it is hidden). You can still download it.',
+    reportTitle: 'Report this picture', reportPiece: 'Which piece', reportReason: 'Reason', send: 'Send report',
+    reported: 'Report sent. The picture is hidden until reviewed.',
+    'reason.sexual': 'Sexual content', 'reason.hate': 'Hate', 'reason.harassment': 'Harassment', 'reason.personal_info': 'Personal information', 'reason.other': 'Something else',
+    'idle.cancelled': 'Cancelled.', 'idle.replaced': 'The game is open in another tab.',
+    'idle.rematch_failed': 'Not enough players for a rematch. Press "Next" to find a new room.',
+    'idle.rematch_missed': 'The others played on.', 'idle.expired': 'The room has expired.',
+    'error.version': 'The game was just updated. Please reload the page.',
+    'error.bad_message': 'Something went wrong while sending. Please reload the page.',
+    'error.bad_op': 'A stroke did not get through. Sending it again.',
+    'error.wrong_state': 'That cannot be done right now.',
+    'error.rate_limited': 'You are going too fast. Wait a moment.',
+    'error.room_unavailable': 'You cannot join this room.',
+    'error.bad_request': 'That request was not valid.', 'error.forbidden': 'You are not allowed to do that.',
+    'error.not_found': 'This picture was not found.', 'error.network': 'Cannot reach the server. Please try again.',
+    lost: 'That round no longer exists.', lastPicture: 'See the last picture', useHere: 'Play in this tab', reload: 'Reload',
+  },
+};
+
+const stored = () => { try { return localStorage.getItem('lang'); } catch { return null; } };
+
+export function pickLang(saved, preferred = '') {
+  if (LANGS.includes(saved)) return saved;
+  return preferred.toLowerCase().startsWith('vi') ? 'vi' : 'en';
+}
+
+export let lang = pickLang(stored(), globalThis.navigator?.language);
+
+export function t(key, params = {}) {
+  return (STR[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, name) => {
+    const v = params[name] ?? '';
+    return typeof v === 'string' && v.startsWith('@') ? t(v.slice(1)) : String(v);
+  });
+}
+
+function fill(el) {
+  const params = el.dataset.i18nParams ? JSON.parse(el.dataset.i18nParams) : {};
+  if (el.dataset.i18n) {
+    const text = t(el.dataset.i18n, params);
+    if (el.textContent !== text) el.textContent = text;
+  }
+  if (el.dataset.i18nLabel) {
+    const text = t(el.dataset.i18nLabel, params);
+    el.setAttribute('aria-label', text);
+    el.title = text;
+  }
+}
+
+// Gắn khóa chữ vào phần tử. Khóa rỗng là xóa chữ.
+export function say(el, key, params, attr = 'i18n') {
+  if (params) el.dataset.i18nParams = JSON.stringify(params);
+  else delete el.dataset.i18nParams;
+  if (key) el.dataset[attr] = key;
+  else {
+    delete el.dataset[attr];
+    el.textContent = '';
+  }
+  fill(el);
+}
+
+export function translate(root = document) {
+  document.documentElement.lang = lang;
+  for (const el of root.querySelectorAll('[data-i18n], [data-i18n-label]')) fill(el);
+}
+
+export function setLang(next) {
+  lang = pickLang(next);
+  try { localStorage.setItem('lang', lang); } catch { /* chế độ riêng tư */ }
+  translate();
+}

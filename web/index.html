@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Guess What</title>
+<link rel="stylesheet" href="/base.css">
+<script src="/theme.js"></script>
+<script type="module" src="/app.js"></script>
+</head>
+<body data-screen="loading">
+<div class="app">
+  <header class="topbar">
+    <p class="brand"></p>
+    <div class="lang" role="group" data-i18n-label="lang">
+      <button type="button" data-lang="vi" lang="vi" aria-label="Tiếng Việt">VI</button>
+      <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+    </div>
+  </header>
+  <p class="banner net" data-i18n="reconnecting" hidden></p>
+  <div class="notice" hidden>
+    <p><span class="notice-text"></span> <a class="notice-link" data-i18n="lastPicture" hidden></a></p>
+    <button type="button" class="notice-close" data-i18n-label="dismiss">&#215;</button>
+  </div>
+
+  <main>
+    <section class="screen screen-loading" data-screen="loading">
+      <h1 class="title" tabindex="-1" data-i18n="loading"></h1>
+    </section>
+
+    <section class="screen screen-home" data-screen="home" hidden>
+      <h1 class="title game-name" tabindex="-1"></h1>
+      <div class="hero" aria-hidden="true"><i class="tile" data-seat="0"></i><i class="tile" data-seat="1"></i><i class="tile" data-seat="2"></i><i class="tile" data-seat="3"></i></div>
+      <div class="dock">
+        <p class="lead" data-i18n="lead"></p>
+        <p data-i18n="pitch"></p>
+        <button type="button" class="btn big primary" id="play" data-i18n="play"></button>
+        <button type="button" class="btn quiet" id="invite" data-i18n="invite"></button>
+        <p class="small" data-i18n="noSignup"></p>
+      </div>
+    </section>
+
+    <section class="screen screen-search" data-screen="search" hidden>
+      <h1 class="title" tabindex="-1" data-i18n="searching"></h1>
+      <ul class="seats">
+        <li data-seat="0" data-state="you"><i class="avatar" aria-hidden="true"></i><span data-i18n="you"></span></li>
+        <li data-seat="1" data-state="empty"><i class="avatar" aria-hidden="true"></i><span data-i18n="waiting"></span></li>
+        <li data-seat="2" data-state="empty"><i class="avatar" aria-hidden="true"></i><span data-i18n="waiting"></span></li>
+        <li data-seat="3" data-state="empty"><i class="avatar" aria-hidden="true"></i><span data-i18n="waiting"></span></li>
+      </ul>
+      <div class="note"><p id="waited"></p><p id="saved-note"></p></div>
+      <div class="dock"><button type="button" class="btn quiet" id="cancel" data-i18n="cancel"></button></div>
+    </section>
+
+    <section class="screen screen-lobby" data-screen="lobby" hidden>
+      <h1 class="title" tabindex="-1" data-i18n="lobby"></h1>
+      <p class="code-line"><span data-i18n="roomCode"></span> <strong class="code"></strong></p>
+      <div class="copy-row">
+        <label><span data-i18n="roomLink"></span><input id="room-link" type="text" readonly></label>
+        <button type="button" class="btn quiet" id="copy" data-i18n="copy"></button>
+      </div>
+      <ul class="seats"></ul>
+      <div class="note"><p id="lobby-count"></p><p id="lobby-role"></p><p id="lobby-expires"></p></div>
+      <div class="dock">
+        <button type="button" class="btn big primary" id="start" data-i18n="start"></button>
+        <button type="button" class="btn quiet" id="leave-lobby" data-i18n="leave"></button>
+      </div>
+    </section>
+
+    <section class="screen screen-countdown" data-screen="countdown" hidden>
+      <h1 class="title" tabindex="-1" id="found"></h1>
+      <ul class="seats"></ul>
+      <p class="count" id="count"></p>
+    </section>
+
+    <section class="screen screen-draw" data-screen="draw" data-phase="drawing" hidden>
+      <header class="draw-head">
+        <p class="timer" role="timer"><span class="timer-value"></span> <small data-i18n="seconds"></small></p>
+        <div class="prompt-box">
+          <h1 class="prompt" tabindex="-1" id="prompt"></h1>
+          <p class="tag tag-saved" id="draw-tag" hidden></p>
+        </div>
+        <div class="map-box"><div class="map" aria-hidden="true"></div><p class="map-pos"></p></div>
+      </header>
+      <div class="stage">
+        <div class="fit"><div class="cv"><canvas id="pad" role="img" data-i18n-label="canvas"></canvas></div></div>
+        <p class="hint" data-i18n="dashed"></p>
+        <p class="limit" data-i18n="limit" hidden></p>
+      </div>
+      <div class="tools">
+        <fieldset class="palette"><legend class="sr" data-i18n="colours"></legend></fieldset>
+        <div class="toolrow">
+          <fieldset class="brushes"><legend class="sr" data-i18n="brushes"></legend></fieldset>
+          <span class="eraser-slot"></span>
+          <button type="button" class="tool" id="undo" data-tool="undo"><i class="icon" aria-hidden="true"></i><span data-i18n="undo"></span></button>
+          <button type="button" class="tool" id="clear" data-tool="clear"><i class="icon" aria-hidden="true"></i><span data-i18n="clear"></span></button>
+        </div>
+      </div>
+      <div class="draw-foot">
+        <ul class="peers" data-i18n-label="players"></ul>
+        <p class="wait" id="wait"></p>
+        <div class="draw-actions">
+          <button type="button" class="btn primary" id="done" aria-pressed="false"></button>
+          <button type="button" class="btn quiet" id="leave-draw" data-i18n="leave"></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen screen-reveal" data-screen="reveal" data-mode="room" hidden>
+      <h1 class="prompt" tabindex="-1" id="rv-prompt"></h1>
+      <div class="frame">
+        <div class="pic" id="rv-pic" role="img"></div>
+        <i class="frame-deco" aria-hidden="true"></i>
+      </div>
+      <p class="tag tag-saved" id="rv-tag" hidden></p>
+      <p class="note" id="rv-partner" hidden></p>
+      <p class="note" id="rv-gone" data-i18n="allRemoved" hidden></p>
+      <p class="meta"><span id="rv-by"></span> <span id="rv-mine"></span></p>
+      <label class="reuse" id="rv-reuse" hidden>
+        <input type="checkbox" id="rv-half">
+        <span><b data-i18n="reuse"></b> <span data-i18n="reuseWhy"></span> <span data-i18n="reuseDiff"></span></span>
+      </label>
+      <div class="dock">
+        <p class="votes" id="rv-votes" hidden></p>
+        <div class="actions actions-next">
+          <button type="button" class="btn big primary" id="rematch" data-i18n="rematch"></button>
+          <button type="button" class="btn big quiet" id="next" data-i18n="next"></button>
+          <button type="button" class="btn big primary" id="play-link" data-i18n="play"></button>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn quiet" id="rv-download" data-i18n="download"></button>
+          <button type="button" class="btn quiet" id="rv-share" data-i18n="share"></button>
+          <button type="button" class="btn quiet" id="rv-report" data-i18n="report"></button>
+        </div>
+        <input id="rv-link" type="text" readonly data-i18n-label="roomLink" hidden>
+        <p class="small" id="rv-nolink" data-i18n="noLink" hidden></p>
+        <div class="blocks" id="rv-blocks" hidden><p class="small" data-i18n="blockTitle"></p><div id="rv-block-list" class="actions"></div></div>
+        <button type="button" class="btn danger" id="rv-remove" data-i18n="remove" hidden></button>
+      </div>
+    </section>
+
+    <section class="screen screen-message" data-screen="message" hidden>
+      <h1 class="title" tabindex="-1" id="message-text"></h1>
+      <div class="dock"><button type="button" class="btn big primary" id="message-action"></button></div>
+    </section>
+  </main>
+</div>
+
+<p class="sr" id="live" aria-live="polite"></p>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <h2 id="confirm-title" data-i18n="removeAsk"></h2>
+    <p data-i18n="removeMore"></p>
+    <div class="actions">
+      <button class="btn primary" id="confirm-no" value="no" data-i18n="cancel"></button>
+      <button class="btn danger" value="yes" data-i18n="removeYes"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="report" aria-labelledby="report-title">
+  <form method="dialog">
+    <h2 id="report-title" data-i18n="reportTitle"></h2>
+    <label><span data-i18n="reportPiece"></span><select id="report-seat"></select></label>
+    <label><span data-i18n="reportReason"></span><select id="report-reason"></select></label>
+    <div class="actions">
+      <button class="btn quiet" value="no" data-i18n="cancel"></button>
+      <button class="btn primary" value="yes" data-i18n="send"></button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>
