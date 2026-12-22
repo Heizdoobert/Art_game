@@ -1,0 +1,34 @@
+// Dựng bản tĩnh chơi một mình cho GitHub Pages: node scripts/build-pages.js [thư mục, mặc định dist]
+// Pages đặt trang dưới /<tên repo>/, nên mọi đường dẫn gốc trong web/ được đổi thành tương đối.
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+
+const root = join(import.meta.dirname, '..');
+
+export function buildPages(out) {
+  if (existsSync(out) && readdirSync(out).length && !existsSync(join(out, 'net.js'))) {
+    throw new Error(`${out} đang chứa thứ khác, không ghi đè`);
+  }
+  mkdirSync(join(out, 'data'), { recursive: true });
+  cpSync(join(root, 'web'), out, { recursive: true, filter: (f) => !f.endsWith('dev-draw.html') });
+  cpSync(join(root, 'shared'), join(out, 'shared'), { recursive: true });
+  cpSync(join(root, 'server/room.js'), join(out, 'room.js'));
+  cpSync(join(root, 'pages/net.js'), join(out, 'net.js'));
+  for (const name of ['prompts.json', 'seed-halves.json']) cpSync(join(root, 'data', name), join(out, 'data', name));
+
+  const edit = (file, change) => writeFileSync(join(out, file), change(readFileSync(join(out, file), 'utf8')));
+  edit('index.html', (s) => s.replace(/(href|src)="\//g, '$1="./'));
+  for (const file of readdirSync(out).filter((f) => extname(f) === '.js')) {
+    edit(file, (s) => s.replaceAll("'../shared/", "'./shared/").replaceAll("'../server/", "'./"));
+  }
+  edit('theme.js', (s) => s.replace('href="/themes/', 'href="./themes/'));
+  for (const file of readdirSync(join(out, 'themes'))) {
+    edit(join('themes', file), (s) => s.replace(/url\((["']?)\/assets\//g, 'url($1../assets/'));
+  }
+}
+
+if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+  const out = resolve(process.argv[2] ?? 'dist');
+  buildPages(out);
+  console.log(`Đã dựng ${out}`);
+}

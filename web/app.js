@@ -5,7 +5,7 @@ import { COLORS, BRUSHES } from '../shared/palette.js';
 import { isRoomCode, isRoundId } from '../shared/protocol.js';
 import { createPad } from './draw.js';
 import { say, t, lang, setLang, translate } from './i18n.js';
-import { api, createNet } from './net.js';
+import { HOME, SOLO, api, createNet } from './net.js';
 import { createPictureView } from './picture.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -64,7 +64,7 @@ function show(name) {
 }
 
 function setPath(path) {
-  if (location.pathname !== path) history.replaceState(null, '', path + location.search);
+  if (!SOLO && location.pathname !== path) history.replaceState(null, '', path + location.search);
 }
 
 function goHome(key, options) {
@@ -287,7 +287,7 @@ function onReveal(m) {
   if (entering) announce(t('picture', { prompt: m.prompt[lang] }));
 }
 
-const showFailed = (code) => showMessage(`error.${code}`, 'home', () => location.assign(`/${location.search}`));
+const showFailed = (code) => showMessage(`error.${code}`, 'home', () => location.assign(HOME + location.search));
 
 async function openLink(id) {
   let m;
@@ -482,7 +482,7 @@ $('#next').onclick = () => {
   setPath('/');
   start({ queue: true }, { t: 'queue.join' });
 };
-$('#play-link').onclick = () => location.assign(`/${location.search}`);
+$('#play-link').onclick = () => location.assign(HOME + location.search);
 $('#copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText($('#room-link').value);
@@ -514,6 +514,12 @@ document.title = GAME_NAME;
 // Cho theme dùng màu giấy và mực trong hình trang trí.
 COLORS.forEach((hex, c) => document.documentElement.style.setProperty(c ? `--ink-${c}` : '--paper', hex));
 buildTools();
+if (SOLO) {
+  $('#invite').hidden = true;
+  $('#play').dataset.i18n = 'playSolo';
+  $('[data-i18n=pitch]').dataset.i18n = 'pitchSolo';
+  $('#rv-nolink').dataset.i18n = 'noLinkSolo';
+}
 translate();
 renderLang();
 setInterval(tick, 200);
@@ -523,6 +529,6 @@ if (kind === 'p' && isRoundId(id) && !rest.length) openLink(id); // trang link k
 else {
   const code = kind === 'r' && !rest.length ? id?.toUpperCase() : '';
   if (isRoomCode(code)) intent = { code };
-  if (intent || ['/', '/index.html'].includes(location.pathname)) net.open();
+  if (SOLO || intent || ['/', '/index.html'].includes(location.pathname)) net.open();
   else showFailed('not_found');
 }

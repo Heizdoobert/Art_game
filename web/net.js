@@ -1,6 +1,10 @@
 // Socket, đồng hồ server và HTTP. Không đụng DOM.
 import { PROTOCOL_VERSION } from '../shared/config.js';
 
+// Bản GitHub Pages thay file này bằng pages/net.js, ở đó SOLO là true.
+export const SOLO = false;
+export const HOME = '/';
+
 // Mẫu có RTT nhỏ nhất cho độ lệch đáng tin nhất.
 export const pickOffset = (samples) => samples.reduce((a, b) => (b.rtt < a.rtt ? b : a)).offset;
 

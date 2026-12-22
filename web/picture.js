@@ -3,7 +3,7 @@ import { GAME_NAME } from '../shared/config.js';
 import { LAYOUTS } from '../shared/layouts.js';
 import { REPORT_REASONS } from '../shared/protocol.js';
 import { say, lang, t } from './i18n.js';
-import { api } from './net.js';
+import { SOLO, api } from './net.js';
 import { showPicture, toPng } from './reveal.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -37,7 +37,7 @@ export function createPictureView({ notify }) {
     $('#rv-tag').hidden = !other;
     if (other) say($('#rv-tag'), other.kind === 'seed' ? 'seedTag' : 'savedTag');
     $('#rv-partner').hidden = !other;
-    if (other) say($('#rv-partner'), `${other.kind}Explain`, { pos: pos(other.seat) });
+    if (other) say($('#rv-partner'), SOLO ? 'soloExplain' : `${other.kind}Explain`, { pos: pos(other.seat) });
 
     $('#rv-gone').hidden = !allGone;
     $('#rv-by').hidden = !!other; // vòng có nửa đã lưu thì câu giải thích ở trên là đủ
