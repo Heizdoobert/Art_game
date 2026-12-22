@@ -20,7 +20,7 @@ Trạng thái: **đã duyệt ngày 2026-12-22**, kèm các quyết định ở 
 | A5 | Tranh ở trạng thái unlisted: ai có link thì xem được, không có trang liệt kê |
 | A6 | Theme chỉ nằm ở client: người cùng phòng có thể thấy theme khác nhau, và tải lại trang có thể đổi theme. `?theme=a\|b\|c` ép một theme để kiểm tra |
 | A7 | Theme đổi giao diện và hiệu ứng reveal, **không đổi bức tranh**: màu giấy và mực giống nhau ở mọi theme, nên ai cũng xem và tải về cùng một tranh |
-| A8 | Mỗi theme hiện tên riêng của nó: Blinds Up, Paste Crew, Clack. Chưa kiểm tra nhãn hiệu |
+| A8 | Đã chốt: game có một tên duy nhất, **Guess What** (`GAME_NAME` trong `shared/config.js`), ở mọi theme và ngôn ngữ. Blinds Up, Paste Crew, Clack chỉ là tên nội bộ của theme. Chưa kiểm tra nhãn hiệu |
 | A9 | Ngôn ngữ mặc định theo trình duyệt (không phải Việt hay Anh thì dùng Anh), có nút đổi luôn thấy được, lựa chọn nhớ trong `localStorage`. Người khác ngôn ngữ vẫn chung phòng |
 
 **Ngoài phạm vi:** voice, chat chữ, bảng xếp hạng, tài khoản, ngôn ngữ ngoài Việt và Anh, quảng cáo, deploy.
@@ -262,7 +262,7 @@ Lệnh kiểm tra là `node --test test/<tên>.test.js` với file test của ta
 - **T8:** chơi trọn vòng bằng 2 trình duyệt; tìm phòng có nút hủy; tải lại trang giữa vòng không mất tranh; tải PNG, mở link, báo cáo, chặn, gỡ mảnh của mình, đồng ý lưu và rút nửa đều dùng được; hai trình duyệt khác ngôn ngữ chơi chung, mỗi bên thấy đề bằng tiếng của mình; đổi ngôn ngữ giữa vòng không mất nét, tải lại vẫn nhớ; hai ngôn ngữ có cùng bộ khóa chữ; `?theme=` ép đúng theme, không có thì ngẫu nhiên; điều khiển được bằng bàn phím và có nhãn cho trình đọc màn hình.
 - **T9:** server thật, thời lượng rút ngắn, client WebSocket thật. Phòng 2, 3, 4; 5 và 7 người vào cùng lúc; người lẻ nhận nửa đã lưu; rời, rớt mạng và nối lại; rematch; **không ai nhận nét người khác trước reveal**. `node scripts/load.js 200`: 200 client chơi xong, không lỗi, in ra độ trễ.
 - **T10:** liệt kê, khôi phục, xóa mục bị báo cáo.
-- **T11a/b/c:** khớp thiết kế tương ứng ở khổ điện thoại và máy tính, hiện đúng tên theme, có hiệu ứng reveal riêng; khung vẽ và tranh dùng màu trong `shared/palette.js`, không dùng màu của theme; chữ của cả hai ngôn ngữ không tràn, font có đủ dấu tiếng Việt; độ tương phản đạt WCAG AA; `npm test` vẫn qua.
+- **T11a/b/c:** khớp thiết kế tương ứng ở khổ điện thoại và máy tính, hiện đúng tên game, có hiệu ứng reveal riêng; khung vẽ và tranh dùng màu trong `shared/palette.js`, không dùng màu của theme; chữ của cả hai ngôn ngữ không tràn, font có đủ dấu tiếng Việt; độ tương phản đạt WCAG AA; `npm test` vẫn qua.
 - **T12:** `npm test` qua; test quét không thấy id hay token; review bảo mật không còn lỗi nghiêm trọng; cùng một tranh tải PNG ở ba theme cho kết quả giống nhau; README đủ để chạy từ đầu.
 
 **Thử trên một máy:** hai tab cùng trình duyệt là cùng một người chơi. Muốn đủ 4 người, dùng Chrome, Chrome ẩn danh, Firefox và Firefox ẩn danh, hoặc điện thoại cùng mạng LAN.

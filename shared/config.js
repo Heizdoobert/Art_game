@@ -4,7 +4,9 @@ export const PROTOCOL_VERSION = 1;
 
 export const LANGS = ['vi', 'en'];
 
-// Chỉ client dùng: server và giao thức không biết theme.
+export const GAME_NAME = 'Guess What'; // tên duy nhất người chơi thấy, ở mọi theme và ngôn ngữ
+
+// Chỉ client dùng: server và giao thức không biết theme. Giá trị là tên nội bộ, không hiện cho người chơi.
 export const THEMES = { a: 'Blinds Up', b: 'Paste Crew', c: 'Clack' };
 
 // Ghép phòng
