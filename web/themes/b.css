@@ -172,11 +172,14 @@ html[lang=en][data-theme=b] .hero .tile[data-seat="3"]::after { content: "Your s
   [data-theme=b] .swatch { min-height: 44px; }
   [data-theme=b] .swatch .chip { width: 30px; height: 30px; }
   [data-theme=b] .tools { padding-inline: 4px; }
+  [data-theme=b] :is(.brush, .tool) { min-height: 48px; }
+  [data-theme=b] .map-box { width: 60px; font-size: 12px; }
+}
+@media (max-width: 339px) {
   [data-theme=b] .toolrow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* eraser, undo, clear: icon beside the word, so the row stays 44 px */
   [data-theme=b] :is(.brush, .tool) { min-height: 44px; }
   [data-theme=b] .tool { flex-direction: row; justify-content: center; gap: 4px; }
-  [data-theme=b] .map-box { width: 60px; font-size: 12px; }
 }
 
 /* desktop: header, canvas, tools as three full-height columns */
