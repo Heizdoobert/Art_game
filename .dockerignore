@@ -7,5 +7,6 @@
 !web
 !data/*.json
 !scripts/moderate.js
+web/dev-draw.html
 **/.*
 **/*.sqlite*

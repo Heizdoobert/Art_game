@@ -287,11 +287,11 @@ function onReveal(m) {
   if (entering) announce(t('picture', { prompt: m.prompt[lang] }));
 }
 
+const showFailed = (code) => showMessage(`error.${code}`, 'home', () => location.assign(`/${location.search}`));
+
 async function openLink(id) {
   let m;
-  try { m = await api('GET', id); } catch (code) {
-    return showMessage(`error.${code}`, 'home', () => location.assign(`/${location.search}`));
-  }
+  try { m = await api('GET', id); } catch (code) { return showFailed(code); }
   show('reveal');
   Object.assign($('.screen-reveal').dataset, { mode: 'link', layout: m.layout });
   picture.show(m, { linked: true });
@@ -404,7 +404,7 @@ const handlers = {
       net.stop();
       return showMessage('error.version', 'reload', () => location.reload());
     }
-    if (code === 'room_unavailable') return goHome(`error.${code}`, { tone: 'error' });
+    if (code === 'room_unavailable' || (code === 'rate_limited' && screen === 'loading')) return goHome(`error.${code}`, { tone: 'error' });
     if (code === 'bad_op') pad?.sync();
     if (code === 'rate_limited') setTimeout(() => pad?.sync(), 2000);
     notify(`error.${code}`, { tone: 'error' });
@@ -518,12 +518,11 @@ translate();
 renderLang();
 setInterval(tick, 200);
 
-const [, kind, id] = location.pathname.split('/');
-if (kind === 'p' && isRoundId(id)) openLink(id); // trang link không mở socket, nên không thay tab đang chơi
+const [, kind, id, ...rest] = location.pathname.split('/');
+if (kind === 'p' && isRoundId(id) && !rest.length) openLink(id); // trang link không mở socket, nên không thay tab đang chơi
 else {
-  if (kind === 'r') {
-    const code = id?.toUpperCase();
-    if (isRoomCode(code)) intent = { code };
-  }
-  net.open();
+  const code = kind === 'r' && !rest.length ? id?.toUpperCase() : '';
+  if (isRoomCode(code)) intent = { code };
+  if (intent || ['/', '/index.html'].includes(location.pathname)) net.open();
+  else showFailed('not_found');
 }
