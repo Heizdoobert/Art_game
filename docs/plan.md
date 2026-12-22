@@ -1,7 +1,7 @@
 # Kế hoạch kỹ thuật: game vẽ ghép mảnh
 
 Trạng thái: **đã duyệt ngày 2026-12-22**, kèm các quyết định ở [mục 8](#8-quyết-định-đã-chốt). Git: nhánh `feat/draw-game/base`.
-Đầu vào: [spec-mechanics.md](file:///mnt/second_drive/art_game_draw/docs/spec-mechanics.md). Chỉ dùng lại ý tưởng cơ chế; tên, đề bài, bảng màu, chữ và code đều làm mới.
+Đầu vào: `spec-mechanics.md` (chỉ giữ trên máy, không đưa lên repo). Chỉ dùng lại ý tưởng cơ chế; tên, đề bài, bảng màu, chữ và code đều làm mới.
 
 ## 0. Tóm tắt
 
