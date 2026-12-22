@@ -12,7 +12,7 @@ import { LAYOUTS } from '../shared/layouts.js';
 import { promptErrors, seedHalfErrors } from '../shared/protocol.js';
 import { createAccess, createHttp } from './http.js';
 import { createHub, every } from './hub.js';
-import { LIMITS } from './limits.js';
+import { LIMITS, addressKey, createCounter } from './limits.js';
 import { openStore } from './store.js';
 
 const DAY = 86_400_000;
@@ -72,6 +72,16 @@ export async function startServer({
       createHttp({ store, prompts, root, access, clock, limits: all, onPieceRemoved: hub.pieceRemoved, log }),
     );
     server.maxConnections = all.connections;
+    // Sau proxy thì mọi kết nối TCP đều là của proxy, nên chỉ còn giới hạn request theo địa chỉ thật ở http.js;
+    // client giữ kết nối mà không gửi đủ header là việc của proxy.
+    if (!trustProxy) {
+      const connections = createCounter(all.httpPerAddress);
+      server.on('connection', (socket) => {
+        const release = connections(addressKey(socket.remoteAddress ?? ''));
+        if (release) socket.on('close', release);
+        else socket.destroy();
+      });
+    }
     server.on('upgrade', hub.upgrade);
     await new Promise((resolve, reject) => {
       server.once('error', reject);

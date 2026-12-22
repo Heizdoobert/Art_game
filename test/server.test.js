@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
+import { connect as tcp } from 'node:net';
 import { join } from 'node:path';
 import { startServer } from '../server/index.js';
 import { openStore } from '../server/store.js';
@@ -125,6 +126,23 @@ test('chưa có HTML thì trả 404, phần còn lại vẫn chạy', async (t) 
   assert.equal((await w.join()).last('welcome').state, 'idle');
 });
 
+test('đường dẫn lạ: trình duyệt nhận trang với status 404, còn lại là JSON', async (t) => {
+  const w = await boot(t);
+  const accept = 'text/html,application/xhtml+xml,*/*;q=0.8';
+  for (const path of ['/p/nope', '/xyz', '/r/abc', '/../server/index.js', '/data/game.sqlite']) {
+    const res = await w.raw(path, { accept, 'if-none-match': '*' });
+    assert.deepEqual([res.status, res.text], [404, INDEX], path);
+    assert.match(res.headers['content-type'], /^text\/html/);
+    assert.match(res.headers['content-security-policy'], /default-src 'none'/);
+    assert.equal(res.headers['cache-control'], 'no-store');
+  }
+  for (const [path, value] of [['/api/pictures/nope', accept], ['/api/xyz', accept], ['/no.css', 'text/css,*/*;q=0.1'], ['/no.js', '*/*']]) {
+    const res = await w.raw(path, { accept: value });
+    assert.deepEqual([res.status, res.text], [404, '{"code":"not_found"}'], path);
+  }
+  assert.deepEqual(await code(await w.call('POST', '/xyz', { headers: { accept } })), [404, 'not_found']);
+});
+
 // --- Danh tính, Origin, địa chỉ ---
 
 test('cookie: HttpOnly, SameSite, không Secure khi chạy http; nối lại là cùng một người', async (t) => {
@@ -216,6 +234,74 @@ test('quá số socket hoặc số lần tạo người mới của một địa
   await sleep(50);
   await assert.rejects(w.join(), { status: 429 });
   await w.join({ cookie: a.cookie }); // người cũ vẫn vào được
+});
+
+// Kết nối thô từ một địa chỉ loopback cho trước.
+function open(t, port, text = '', localAddress = '127.0.0.1') {
+  const socket = tcp({ port, host: '127.0.0.1', localAddress });
+  socket.on('error', () => {});
+  t.after(() => socket.destroy());
+  const c = { socket, text: '', closed: false };
+  socket.on('data', (d) => { c.text += d; });
+  socket.on('close', () => { c.closed = true; });
+  return new Promise((resolve) => socket.on('connect', () => { socket.write(text); resolve(c); }));
+}
+
+test('một địa chỉ mở nhiều kết nối TCP không chiếm hết chỗ của người khác', async (t) => {
+  const w = await boot(t, { limits: { httpPerAddress: 5, connections: 10 } });
+  const list = [];
+  for (let i = 0; i < 12; i++) list.push(await open(t, w.app.port));
+  await sleep(50);
+  assert.equal(list.filter((c) => c.closed).length, 7);
+  const get = 'GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n';
+  const other = await open(t, w.app.port, get, '127.0.0.2');
+  await sleep(50);
+  assert.match(other.text, /^HTTP\/1.1 200/);
+  list.forEach((c) => c.socket.destroy());
+  await sleep(50);
+  assert.equal((await w.call('GET', '/')).status, 200); // ngắt thì được trả chỗ
+});
+
+test('sau proxy: đếm request theo địa chỉ thật, không khóa cả proxy; bỏ đi giữa chừng thì trả chỗ', async (t) => {
+  const w = await boot(t, { trustProxy: true, limits: { httpPerAddress: 5 } });
+  const slow = (ip) => `POST /api/pictures/${'x'.repeat(22)}/report HTTP/1.1\r\nHost: a\r\nX-Forwarded-For: ${ip}\r\nContent-Length: 50\r\n\r\n{`;
+  const from = async (ip) => (await w.raw('/', { 'x-forwarded-for': `9.9.9.9, ${ip}` })).status;
+  const list = [];
+  for (let i = 0; i < 8; i++) list.push(await open(t, w.app.port, slow('1.1.1.1')));
+  await sleep(50);
+  assert.equal(list.filter((c) => c.text.startsWith('HTTP/1.1 429')).length, 3);
+  assert.deepEqual([await from('1.1.1.1'), await from('2.2.2.2')], [429, 200]);
+  list.forEach((c) => c.socket.destroy());
+  await sleep(50);
+  assert.equal(await from('1.1.1.1'), 200);
+
+  // Một kết nối dồn nhiều request (pipelining) rồi bỏ đi khi response còn xếp hàng.
+  writeFileSync(join(w.root, 'web/app.js'), '/'.repeat(50_000));
+  const flood = await open(t, w.app.port, 'GET /app.js HTTP/1.1\r\nHost: a\r\nX-Forwarded-For: 3.3.3.3\r\n\r\n'.repeat(100));
+  await sleep(200);
+  assert.ok(flood.text.split('HTTP/1.1 200').length - 1 < 50, 'phần lớn phải bị từ chối');
+  writeFileSync(join(w.root, 'web/app.js'), '/'.repeat(8_000_000));
+  const gone = await open(t, w.app.port, 'GET /app.js HTTP/1.1\r\nHost: a\r\nX-Forwarded-For: 4.4.4.4\r\n\r\n'.repeat(100));
+  gone.socket.pause(); // response đầu kẹt trên đường, các response sau phải xếp hàng
+  await sleep(200);
+  assert.equal(await from('4.4.4.4'), 429);
+  gone.socket.destroy();
+  await sleep(200);
+  assert.deepEqual([await from('3.3.3.3'), await from('4.4.4.4')], [200, 200]);
+  assert.deepEqual(w.errors, []);
+});
+
+test('số lần vào vòng của một địa chỉ có giới hạn, vì mỗi vòng là một tranh được giữ mãi', async (t) => {
+  const w = await played(t, { limits: { starts: { burst: 3, every: 1e9 } } }); // tạo phòng + vào phòng: còn 1
+  w.a.act('rematch');
+  await w.a.wait('rematch');
+  for (const [c, send] of [
+    [w.b, (c) => c.act('rematch')], [w.b, (c) => c.send('queue.join')], [w.b, (c) => c.send('room.create')],
+    [w.b, (c) => c.send('room.join', { code: 'ABCDEFGH' })],
+  ]) {
+    send(c);
+    assert.equal((await c.wait('error')).code, 'rate_limited');
+  }
 });
 
 test('message rác, nhị phân, quá lớn, quá nhanh: chỉ socket đó chịu, server vẫn chạy', async (t) => {

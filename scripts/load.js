@@ -13,7 +13,8 @@ import { isServerMessage } from '../shared/protocol.js';
 
 // Mọi client giả đều đến từ một địa chỉ.
 export const OPEN_LIMITS = {
-  socketsPerAddress: Infinity, connects: { burst: 1e6, every: 1 }, newPlayers: { burst: 1e6, every: 1 },
+  socketsPerAddress: Infinity, httpPerAddress: Infinity,
+  connects: { burst: 1e6, every: 1 }, newPlayers: { burst: 1e6, every: 1 }, starts: { burst: 1e6, every: 1 },
 };
 
 // 60 điểm mỗi nét, 3 nét: đủ nội dung để lưu nửa.

@@ -12,7 +12,11 @@ export const LIMITS = {
   codes: { burst: 10, every: 6_000 }, // mỗi người
   addressCodes: { burst: 30, every: 2_000 }, // mỗi địa chỉ
   reports: { burst: 5, every: 12 * 60_000 }, // mỗi địa chỉ và mỗi người
+  // Mỗi lần vào một vòng là một tranh được giữ mãi trong DB. Đủ cho 20 người cùng địa chỉ chơi liên tục.
+  starts: { burst: 60, every: 2_500 }, // mỗi địa chỉ
   socketsPerAddress: 20,
+  // Kết nối TCP, và số request HTTP đang xử lý. Một mạng dùng chung IP cần nhiều hơn socketsPerAddress.
+  httpPerAddress: 100,
   connections: 2_000, // toàn server
   bufferedBytes: 1024 * 1024, // client không chịu đọc thì ngắt
   heartbeatMs: 15_000,
@@ -42,6 +46,24 @@ export function createLimiter(limit, now, maxKeys = 10_000) {
     return bucket();
   };
   return Object.assign(take, { size: () => buckets.size });
+}
+
+// Đếm số việc đang mở theo khóa. Trả hàm nhả (gọi nhiều lần cũng chỉ nhả một), hoặc null nếu đã đủ.
+export function createCounter(max) {
+  const open = new Map();
+  return (key) => {
+    const n = open.get(key) ?? 0;
+    if (n >= max) return null;
+    open.set(key, n + 1);
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      const left = open.get(key) - 1;
+      if (left) open.set(key, left);
+      else open.delete(key);
+    };
+  };
 }
 
 // Khóa rate limit của một địa chỉ. IPv6 gộp theo /64 vì một nhà mạng cấp cả dải đó cho một máy.

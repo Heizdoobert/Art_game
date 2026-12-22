@@ -40,6 +40,7 @@ export function createHub({ store, prompts, access, clock, limits, log }) {
   const newPlayers = createLimiter(limits.newPlayers, now);
   const playerCodes = createLimiter(limits.codes, now);
   const addressCodes = createLimiter(limits.addressCodes, now);
+  const starts = createLimiter(limits.starts, now);
   let closed = false;
 
   // --- Gửi ---
@@ -171,6 +172,7 @@ export function createHub({ store, prompts, access, clock, limits, log }) {
     const r = roomOf.get(id);
     if (m.t === 'ping') write(conn, { t: 'pong', id: m.id, now: now() });
     else if (m.t === 'hello') error(id, 'wrong_state');
+    else if (['queue.join', 'room.create', 'room.join', 'rematch'].includes(m.t) && !starts(conn.address)) error(id, 'rate_limited');
     else if (m.t === 'queue.join') {
       if (queue.has(id)) enqueue(id, queue.get(id));
       else if (free(id)) enqueue(id, now());

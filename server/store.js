@@ -220,7 +220,7 @@ export function openStore(path, { random = Math.random, randomBytes = cryptoByte
     // Chọn nửa và ghi luôn là đã gặp, đã dùng. null nếu kho không có nửa nào hợp.
     chooseHalf(playerId) {
       return tx(() => {
-        const rows = q(`SELECT h.id, h.prompt_id, h.side, h.ops, h.source_picture_id, h.uses,
+        const rows = q(`SELECT h.id, h.prompt_id, h.side, h.source_picture_id, h.uses,
           EXISTS (SELECT 1 FROM seen_halves s WHERE s.player_id = :me AND s.half_id = h.id) AS seen
           ${ELIGIBLE} ORDER BY seen, h.uses, h.id`).all({ me: playerId });
         if (!rows.length) return null;
@@ -233,7 +233,7 @@ export function openStore(path, { random = Math.random, randomBytes = cryptoByte
           kind: h.source_picture_id === null ? 'seed' : 'saved',
           promptId: h.prompt_id,
           side: h.side,
-          ops: JSON.parse(h.ops),
+          ops: JSON.parse(q('SELECT ops FROM saved_halves WHERE id = ?').get(h.id).ops), // không đọc nét của cả kho
         };
       });
     },

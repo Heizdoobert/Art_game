@@ -3,7 +3,7 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { extname, join, sep } from 'node:path';
 import { isBlockBody, isReportBody, isRoomCode, isRoundId } from '../shared/protocol.js';
-import { clientAddress, createLimiter } from './limits.js';
+import { clientAddress, createCounter, createLimiter } from './limits.js';
 
 const MAX_BODY_BYTES = 1024;
 const COOKIE_SECONDS = 180 * 86_400; // bằng thời hạn giữ người chơi trong store.cleanup
@@ -108,6 +108,7 @@ export function createHttp({ store, prompts, root, access, clock, limits, onPiec
   const promptById = new Map(prompts.map(({ id, vi, en }) => [id, { vi, en }]));
   const api = createLimiter(limits.api, clock.now);
   const reports = createLimiter(limits.reports, clock.now);
+  const pending = createCounter(limits.httpPerAddress);
 
   function json(res, status, body) {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -182,11 +183,20 @@ export function createHttp({ store, prompts, root, access, clock, limits, onPiec
     }
   }
 
+  // Mở một đường dẫn lạ trong trình duyệt: vẫn là index.html, client tự báo không tìm thấy. Script, ảnh, font
+  // và fetch không gửi Accept text/html nên vẫn nhận JSON.
+  async function notFound(req, res) {
+    const page = req.method === 'GET' && /\btext\/html\b/i.test(req.headers.accept ?? '') && await findFile('/index.html');
+    if (!page) return fail(res, 404, 'not_found');
+    const body = await readFile(page.file);
+    res.writeHead(404, { 'Cache-Control': 'no-store', 'Content-Type': TYPES['.html'], 'Content-Length': body.length }).end(body);
+  }
+
   async function serveStatic(req, res, path) {
     const wanted = isPage(path) ? '/index.html' : path;
     const type = TYPES[extname(wanted)];
     const found = type && STATIC_PATH.test(wanted) && (req.method === 'GET' || req.method === 'HEAD') && await findFile(wanted);
-    if (!found) return fail(res, 404, 'not_found');
+    if (!found) return notFound(req, res);
     const etag = `W/"${found.info.size.toString(36)}-${found.info.mtimeMs.toString(36)}"`;
     const headers = { 'Cache-Control': 'no-cache', ETag: etag };
     if (req.headers['if-none-match'] === etag) return res.writeHead(304, headers).end();
@@ -200,6 +210,9 @@ export function createHttp({ store, prompts, root, access, clock, limits, onPiec
     try {
       for (const [k, v] of Object.entries(HEADERS)) res.setHeader(k, v);
       if (req.method !== 'GET' && req.method !== 'HEAD') res.setHeader('Connection', 'close');
+      const release = pending(access.address(req));
+      if (!release) return fail(res, 429, 'rate_limited');
+      res.on('close', release);
       const path = pathOf(req);
       await (path.startsWith('/api/') ? serveApi : serveStatic)(req, res, path);
     } catch (e) {

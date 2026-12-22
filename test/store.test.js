@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, StatementSync } from 'node:sqlite';
 import { openStore } from '../server/store.js';
 import { isServerMessage } from '../shared/protocol.js';
 
@@ -133,6 +133,23 @@ test('chọn nửa: bỏ của mình, người chặn hai chiều, đã gặp; �
   assert.equal(s.chooseHalf(f).ops[0].p[1], 301);
   assert.equal(s.chooseHalf(f).ops[0].p[1], 301);
   assert.ok(s.isBlocked(a, e) && s.isBlocked(e, a) && s.isBlocked(f, b) && !s.isBlocked(a, b));
+});
+
+test('chọn nửa: không đọc nét của cả kho vào RAM', (t) => {
+  const s = mem(t);
+  const [a, b, c] = [player(s), player(s), player(s)];
+  for (let n = 0; n < 3; n++) s.saveHalf(duo(s, n, a, b), a);
+  const rows = [];
+  const all = StatementSync.prototype.all;
+  t.mock.method(StatementSync.prototype, 'all', function (...args) {
+    const out = all.apply(this, args);
+    rows.push(...out);
+    return out;
+  });
+  const half = s.chooseHalf(c);
+  assert.equal(half.ops.length, 3);
+  assert.equal(rows.length, 3);
+  assert.ok(rows.every((r) => !('ops' in r)));
 });
 
 test('chặn: chỉ người trong tranh, không tự chặn', (t) => {
