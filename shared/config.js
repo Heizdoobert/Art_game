@@ -1,0 +1,40 @@
+// Số khởi điểm, chỉnh sau khi chơi thử. Mọi thời lượng tính bằng ms.
+
+export const PROTOCOL_VERSION = 1;
+
+export const LANGS = ['vi', 'en'];
+
+// Chỉ client dùng: server và giao thức không biết theme.
+export const THEMES = { a: 'Blinds Up', b: 'Paste Crew', c: 'Clack' };
+
+// Ghép phòng
+export const MATCH_TICK_MS = 500;
+export const MATCH_WAIT_MS = { 2: 8_000, 3: 5_000, 4: 0 }; // số người chờ (4 = từ 4 trở lên) -> tuổi tối thiểu
+export const SAVED_HALF_AFTER_MS = 12_000;
+
+// Vòng chơi
+export const COUNTDOWN_MS = 3_000;
+export const DRAW_MS = 40_000;
+export const LATE_MS = 1_500;
+export const OFFLINE_DONE_WAIT_MS = 10_000;
+export const REVEAL_KEEP_MS = 5 * 60_000;
+export const REMATCH_MS = 15_000;
+
+// Phòng riêng
+export const LOBBY_TTL_MS = 15 * 60_000;
+export const ROOM_CODE_LENGTH = 8;
+export const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // bỏ 0 O 1 I L
+
+// Nét vẽ, giới hạn cho mỗi mảnh
+export const MAX_OPS = 300;
+export const MAX_STROKE_POINTS = 1_000;
+export const MAX_POINTS = 6_000;
+export const OVERFLOW = 200;
+export const POINTS_PER_SECOND = 125;
+export const SEND_EVERY_MS = 250;
+
+// Nửa tranh đủ nội dung để lưu
+export const HALF_MIN_STROKES = 3;
+export const HALF_MIN_POINTS = 60;
+
+export const MAX_MESSAGE_BYTES = 96 * 1024;

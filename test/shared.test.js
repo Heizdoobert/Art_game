@@ -1,0 +1,209 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as C from '../shared/config.js';
+import { LAYOUTS, isLayout } from '../shared/layouts.js';
+import { COLORS, BRUSHES } from '../shared/palette.js';
+import { isOp, setOp, cleanOps, isOps, isSavableHalf } from '../shared/ops.js';
+import {
+  parseClient, isServerMessage, isRoundId, isRoomCode, isReportBody, isBlockBody, promptErrors, seedHalfErrors,
+} from '../shared/protocol.js';
+
+const R = 'A1b2C3d4E5f6G7h8I9j0_-';
+const prompt = { vi: 'Con mèo lái xe buýt', en: 'A cat driving a bus' };
+const stroke = (n = 1, c = 1) => ({ c, w: 1, p: Array(n * 2).fill(5) });
+const json = JSON.stringify;
+
+test('ws khóa đúng phiên bản và là dependency duy nhất', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url)));
+  assert.deepEqual(read('package.json').dependencies, { ws: '8.23.4' });
+  assert.equal(read('package-lock.json').packages['node_modules/ws'].version, '8.23.4');
+});
+
+test('các mảnh phủ kín bảng, không chồng nhau, cùng cỡ', () => {
+  for (const [n, { w, h, pieces }] of Object.entries(LAYOUTS)) {
+    assert.equal(pieces.length, Number(n));
+    let area = 0;
+    pieces.forEach((a, i) => {
+      area += a.w * a.h;
+      assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= w && a.y + a.h <= h);
+      assert.deepEqual([a.w, a.h], [pieces[0].w, pieces[0].h]);
+      for (const b of pieces.slice(i + 1)) {
+        assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+      }
+    });
+    assert.equal(area, w * h);
+  }
+  assert.ok([2, 3, 4].every(isLayout) && ![1, 5, '2', null].some(isLayout));
+});
+
+test('bảng màu: giấy và 8 mực khác nhau, 4 cỡ cọ', () => {
+  assert.equal(new Set(COLORS).size, 9);
+  assert.ok(COLORS.every((c) => /^#[0-9A-F]{6}$/.test(c)));
+  assert.equal(BRUSHES.length, 4);
+});
+
+test('op: nhận ở biên, từ chối ngoài biên', () => {
+  for (const [layout, { pieces: [{ w, h }] }] of Object.entries(LAYOUTS)) {
+    assert.ok(isOp({ c: 0, w: 0, p: [-200, -200, w + 200, h + 200] }, layout));
+    for (const p of [[-201, 0], [0, -201], [w + 201, 0], [0, h + 201]]) assert.ok(!isOp({ c: 0, w: 0, p }, layout));
+  }
+  assert.ok(isOp({ c: 8, w: 3, p: [1, 1] }, 2));
+  assert.ok(isOp(stroke(1000), 2));
+  assert.ok(!isOp(stroke(1001), 2));
+  assert.ok(isOp({ clear: 1 }, 2));
+});
+
+test('op: từ chối dữ liệu thù địch', () => {
+  const bad = [
+    null, undefined, 1, 'x', [], {}, { clear: 0 }, { clear: true }, { clear: 1, x: 1 },
+    { c: 9, w: 1, p: [1, 1] }, { c: -1, w: 1, p: [1, 1] }, { c: 1.5, w: 1, p: [1, 1] }, { c: '1', w: 1, p: [1, 1] },
+    { c: 1, w: 4, p: [1, 1] }, { c: 1, w: 1 }, { c: 1, w: 1, p: [] }, { c: 1, w: 1, p: [1] }, { c: 1, w: 1, p: [1, 2, 3] },
+    { c: 1, w: 1, p: 'ab' }, { c: 1, w: 1, p: { length: 2, 0: 1, 1: 1 } }, { c: 1, w: 1, p: [1, null] },
+    { c: 1, w: 1, p: [1, 1.5] }, { c: 1, w: 1, p: [NaN, 1] }, { c: 1, w: 1, p: [Infinity, 1] },
+    { c: 1, w: 1, p: [1, 1], x: 1 }, JSON.parse('{"c":1,"w":1,"p":[1,1],"__proto__":{}}'),
+    JSON.parse('{"__proto__":{"clear":1}}'),
+  ];
+  for (const op of bad) assert.ok(!isOp(op, 2), json(op));
+});
+
+test('setOp: ghi đè, nối, không để lỗ, giữ giới hạn tổng', () => {
+  const ops = [];
+  assert.ok(!setOp(ops, 1, stroke(), 2));
+  for (let i = 0; i < 6; i++) assert.ok(setOp(ops, i, stroke(1000), 2));
+  assert.ok(!setOp(ops, 6, stroke(), 2), 'điểm thứ 6001');
+  assert.ok(setOp(ops, 6, { clear: 1 }, 2));
+  assert.ok(setOp(ops, 5, stroke(999), 2), 'ghi đè trừ điểm của op cũ');
+  assert.ok(setOp(ops, 7, stroke(1), 2));
+  const before = structuredClone(ops);
+  for (const i of [-1, 0.5, '0', 9, NaN]) assert.ok(!setOp(ops, i, stroke(), 2));
+  assert.ok(!setOp(ops, 0, { c: 99 }, 2));
+  assert.deepEqual(ops, before);
+
+  const many = Array.from({ length: 300 }, () => stroke());
+  assert.ok(isOps(many, 2));
+  assert.ok(!setOp(many, 300, stroke(), 2));
+  assert.ok(!isOps([...many, stroke()], 2));
+});
+
+test('cleanOps: chỉ bỏ op sai, không hủy cả mảnh', () => {
+  assert.deepEqual(cleanOps([stroke(), null, { c: 99 }, { clear: 1 }], 2), [stroke(), { clear: 1 }]);
+  assert.deepEqual(cleanOps('x', 2), []);
+  assert.ok(!isOps({ length: 0 }, 2));
+});
+
+test('nửa đủ nội dung để lưu', () => {
+  assert.ok(isSavableHalf([stroke(20), stroke(20), stroke(20)]));
+  assert.ok(!isSavableHalf([stroke(20), stroke(20), stroke(19)]));
+  assert.ok(!isSavableHalf([stroke(30), stroke(30)]));
+  assert.ok(!isSavableHalf([stroke(30), stroke(30), stroke(30, 0)]), 'nét tẩy không tính');
+  assert.ok(!isSavableHalf([stroke(20), stroke(20), stroke(20), { clear: 1 }]), 'đã xóa hết');
+  assert.ok(isSavableHalf([{ clear: 1 }, stroke(20), stroke(20), stroke(20)]));
+});
+
+const CLIENT = [
+  { t: 'hello', v: 1 }, { t: 'ping', id: 0 },
+  { t: 'queue.join' }, { t: 'queue.leave' },
+  { t: 'room.create' }, { t: 'room.join', code: 'ABCD2345' }, { t: 'room.start' }, { t: 'room.leave' },
+  { t: 'draw.set', round: R, i: 299, op: stroke() }, { t: 'draw.trim', round: R, n: 0 },
+  { t: 'draw.sync', round: R, ops: [stroke()] }, { t: 'draw.final', round: R },
+  { t: 'done', round: R, value: false }, { t: 'rematch', round: R },
+];
+
+const pieces = [{ seat: 0, kind: 'live', ops: [stroke()] }, { seat: 1, kind: 'removed', ops: [] }];
+const round = { t: 'round', round: R, layout: 2, seat: 1, prompt, startsAt: 1, endsAt: 2, partner: 'seed' };
+const reveal = { t: 'reveal', round: R, layout: 2, prompt, seat: 0, half: 'can_save', pieces };
+const SERVER = [
+  { t: 'welcome', now: 1, state: 'idle' }, { t: 'pong', id: 0, now: 1 },
+  { t: 'searching', since: 1, savedAt: 2 }, { t: 'searching', since: 1, savedAt: null },
+  { t: 'matched', count: 2, startsAt: 1 },
+  { t: 'lobby', code: 'ABCD2345', count: 1, isHost: true, expiresAt: 1 },
+  round, { ...round, ops: [stroke()] }, { ...round, layout: 4, seat: 3, partner: 'live' },
+  { t: 'peers', seats: [{ seat: 0, status: 'drawing' }, { seat: 1, status: 'left' }] },
+  reveal, { ...reveal, seat: null, half: 'none' },
+  { t: 'rematch', votes: 1, of: 2, deadline: 1 }, { t: 'idle', reason: 'replaced' }, { t: 'error', code: 'bad_op' },
+];
+
+test('mọi message đúng được nhận; thiếu, thừa hay sai kiểu trường nào cũng bị từ chối', () => {
+  const check = (good, accept) => {
+    for (const m of good) {
+      assert.ok(accept(m), json(m));
+      assert.ok(!accept({ ...m, extra: 1 }), `thừa trường: ${m.t}`);
+      for (const k of Object.keys(m)) {
+        const { [k]: _, ...missing } = m;
+        if (!(m.t === 'round' && k === 'ops')) assert.ok(!accept(missing), `thiếu ${m.t}.${k}`);
+        for (const v of ['?', -1, 1e300, {}]) {
+          if (m.t === 'draw.set' && k === 'op' && typeof v === 'object') continue; // setOp kiểm tra
+          assert.ok(!accept({ ...m, [k]: v }), `${m.t}.${k} = ${json(v)}`);
+        }
+      }
+    }
+  };
+  check(CLIENT, (m) => parseClient(json(m)) !== null);
+  check(SERVER, isServerMessage);
+});
+
+test('parseClient: trả đúng message, không ném lỗi với đầu vào thù địch', () => {
+  assert.deepEqual(parseClient(json(CLIENT[8])), CLIENT[8]);
+  const bad = [
+    undefined, null, 1, Buffer.from('{"t":"queue.join"}'), '', '{', 'null', '1', '[]', '"queue.join"', '{}',
+    '{"t":"constructor"}', '{"t":"__proto__"}', '{"t":["queue.join"]}', '{"t":"queue.join","__proto__":{}}', '{"t":"welcome"}',
+    '['.repeat(90_000), `{"t":"queue.join"}${' '.repeat(C.MAX_MESSAGE_BYTES)}`,
+    json({ t: 'draw.set', round: R, i: 300, op: stroke() }), json({ t: 'draw.trim', round: R, n: 301 }),
+    json({ t: 'draw.sync', round: R, ops: Array(301).fill(stroke()) }),
+    json({ t: 'rematch', round: `${R}\n` }), json({ t: 'room.join', code: 'abcd2345' }),
+  ];
+  for (const raw of bad) assert.equal(parseClient(raw), null, String(raw).slice(0, 60));
+});
+
+test('mảnh lớn nhất hợp lệ vẫn vừa một message', () => {
+  const ops = Array.from({ length: 300 }, () => ({ c: 1, w: 1, p: Array(40).fill(-200) }));
+  assert.ok(isOps(ops, 2));
+  assert.ok(parseClient(json({ t: 'draw.sync', round: R, ops })));
+});
+
+test('ràng buộc giữa các trường của round, reveal và peers', () => {
+  const bad = [
+    { ...round, seat: 2 }, { ...round, endsAt: 1 }, { ...round, layout: 3 }, { ...round, ops: [{ c: 99 }] },
+    { ...round, prompt: { vi: 'x' } }, { ...round, prompt: { ...prompt, id: 'x' } },
+    { ...reveal, seat: 2 }, { ...reveal, seat: null }, { ...reveal, pieces: [pieces[0]] },
+    { ...reveal, pieces: [pieces[1], pieces[0]] }, { ...reveal, pieces: [pieces[0], { ...pieces[1], player: 7 }] },
+    { ...reveal, pieces: [pieces[0], { seat: 1, kind: 'removed', ops: [stroke()] }] },
+    { t: 'peers', seats: [{ seat: 0, status: 'done' }, { seat: 0, status: 'done' }] },
+  ];
+  for (const m of bad) assert.ok(!isServerMessage(m), json(m));
+  for (const m of [null, undefined, 1, 'x', []]) assert.ok(!isServerMessage(m));
+});
+
+test('id, mã phòng và body HTTP', () => {
+  assert.ok(isRoundId(crypto.getRandomValues(Buffer.alloc(16)).toString('base64url')));
+  assert.ok(isRoomCode(C.ROOM_CODE_CHARS.slice(-8)) && !isRoomCode('ABCD234O') && !isRoomCode('ABCD23456'));
+  assert.ok(isReportBody({ seat: 3, reason: 'other' }) && isBlockBody({ seat: 0 }));
+  for (const b of [null, [], {}, { seat: 4 }, { seat: '0' }, { seat: 0, reason: 'x' }]) {
+    assert.ok(!isReportBody(b) && !isBlockBody(b), json(b));
+  }
+});
+
+test('data/prompts.json: đủ hai ngôn ngữ, id không trùng', () => {
+  const p = { id: 'cat-bus', layouts: [2, 3], ...prompt };
+  assert.deepEqual(promptErrors([p]), []);
+  assert.equal(promptErrors([p, p]).length, 1);
+  assert.equal(promptErrors({}).length, 1);
+  const bad = [
+    null, { ...p, id: 'Cat Bus' }, { ...p, layouts: [] }, { ...p, layouts: [2, 2] }, { ...p, layouts: [5] }, { ...p, layouts: 2 },
+    { ...p, vi: undefined }, { ...p, en: '' }, { ...p, en: ' x' }, { ...p, en: 'a\nb' }, { ...p, vi: 'x'.repeat(81) },
+    { ...p, vi: prompt.vi.normalize('NFD') }, { ...p, fr: 'x' },
+  ];
+  for (const b of bad) assert.equal(promptErrors([b]).length, 1, json(b));
+});
+
+test('data/seed-halves.json: op hợp lệ, đề có layout 2, không trùng bên', () => {
+  const prompts = [{ id: 'cat-bus', layouts: [2], ...prompt }, { id: 'tall', layouts: [3], ...prompt }];
+  const h = { prompt: 'cat-bus', side: 0, ops: [stroke()] };
+  assert.deepEqual(seedHalfErrors([h, { ...h, side: 1 }], prompts), []);
+  assert.equal(seedHalfErrors([h, h], prompts).length, 1);
+  assert.equal(seedHalfErrors(null, prompts).length, 1);
+  for (const b of [null, { ...h, side: 2 }, { ...h, ops: [{ c: 99 }] }, { ...h, prompt: 'none' }, { ...h, prompt: 'tall' }]) {
+    assert.equal(seedHalfErrors([b], prompts).length, 1, json(b));
+  }
+});
