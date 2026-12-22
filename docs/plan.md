@@ -1,15 +1,15 @@
 # Kế hoạch kỹ thuật: game vẽ ghép mảnh
 
-Trạng thái: **chờ duyệt**, chưa có code. Ngày 2026-12-22.
+Trạng thái: **đã duyệt ngày 2026-12-22**, kèm các quyết định ở [mục 8](#8-quyết-định-đã-chốt). Git: nhánh `feat/draw-game/base`.
 Đầu vào: [spec-mechanics.md](file:///mnt/second_drive/art_game_draw/docs/spec-mechanics.md). Chỉ dùng lại ý tưởng cơ chế; tên, đề bài, bảng màu, chữ và code đều làm mới.
 
 ## 0. Tóm tắt
 
 2–4 người nhận cùng một đề, mỗi người vẽ một mảnh trong 40 giây mà không thấy mảnh của người khác, sau đó các mảnh được ghép lại. Bản đầu là web app chạy trên máy local: một tiến trình Node, một file SQLite, một dependency (`ws`).
 
-**Đã chốt:** ghép ngẫu nhiên theo số người đang chờ; phòng 2–4 người; vẽ 40 giây; không có ai thì ghép với nửa tranh đã lưu và nói rõ cho người chơi.
+**Đã chốt:** ghép ngẫu nhiên theo số người đang chờ; phòng 2–4 người; vẽ 40 giây; không có ai thì ghép với nửa tranh đã lưu và nói rõ cho người chơi; ba theme cùng ra mắt; giao diện và đề bài có tiếng Việt và tiếng Anh; mỗi người chỉ gỡ được mảnh của mình.
 
-**Giả định, duyệt plan là đồng ý:**
+**Giả định** (A1–A5 đã duyệt cùng plan; A6–A9 là cách hiểu các quyết định mới, sai thì báo lại):
 
 | # | Giả định |
 |---|---|
@@ -18,8 +18,12 @@ Trạng thái: **chờ duyệt**, chưa có code. Ngày 2026-12-22.
 | A3 | Nửa đã lưu chỉ dùng cho người chơi lẻ, trong tranh 2 mảnh |
 | A4 | Tẩy là nét màu giấy, không có công cụ đổ màu. Nhờ vậy tranh hoàn toàn là vector |
 | A5 | Tranh ở trạng thái unlisted: ai có link thì xem được, không có trang liệt kê |
+| A6 | Theme chỉ nằm ở client: người cùng phòng có thể thấy theme khác nhau, và tải lại trang có thể đổi theme. `?theme=a\|b\|c` ép một theme để kiểm tra |
+| A7 | Theme đổi giao diện và hiệu ứng reveal, **không đổi bức tranh**: màu giấy và mực giống nhau ở mọi theme, nên ai cũng xem và tải về cùng một tranh |
+| A8 | Mỗi theme hiện tên riêng của nó: Blinds Up, Paste Crew, Clack. Chưa kiểm tra nhãn hiệu |
+| A9 | Ngôn ngữ mặc định theo trình duyệt (không phải Việt hay Anh thì dùng Anh), có nút đổi luôn thấy được, lựa chọn nhớ trong `localStorage`. Người khác ngôn ngữ vẫn chung phòng |
 
-**Ngoài phạm vi:** voice, chat chữ, bảng xếp hạng, tài khoản, đa ngôn ngữ, quảng cáo, deploy.
+**Ngoài phạm vi:** voice, chat chữ, bảng xếp hạng, tài khoản, ngôn ngữ ngoài Việt và Anh, quảng cáo, deploy.
 
 ## 1. Ghép phòng
 
@@ -67,8 +71,9 @@ Trường hợp 5 và 7 chỉ xảy ra khi nhiều người vào trong cùng m�
 ## 2. Nửa tranh đã lưu
 
 - **Nguồn đầu tiên:** 12 nửa mẫu (6 đề, mỗi đề đủ trái và phải) do ta tự làm, lưu trong `data/seed-halves.json`, ghi nhãn "hình mẫu của game". Sau đó kho lớn dần từ người chơi đồng ý.
-- **Khi nào được lưu:** vòng 2 mảnh đã tới reveal, nửa đó có ≥ 3 nét và ≥ 60 điểm, và tác giả bấm đồng ý **cho đúng bức đó**. Mặc định là không lưu.
-- **Câu hỏi đồng ý (ý chính):** "Cho người chơi một mình ghép với nửa này? Nửa tranh sẽ hiện ẩn danh; bạn gỡ được bất cứ lúc nào từ trình duyệt này."
+- **Khi nào được lưu:** vòng 2 mảnh đã tới reveal, nửa đó có ≥ 3 nét và ≥ 60 điểm còn nhìn thấy (không tính nét tẩy và phần đã xóa hết), và tác giả bấm đồng ý **cho đúng bức đó**. Mặc định là không lưu.
+- **Câu hỏi đồng ý (ý chính):** "Cho người chơi một mình ghép với nửa này? Nửa tranh sẽ hiện ẩn danh; bạn rút được bất cứ lúc nào từ trình duyệt này."
+- **Rút khác với gỡ mảnh:** rút chỉ dừng việc dùng tiếp, tranh đã ghép giữ nguyên. Gỡ mảnh thì xóa nét ở mọi nơi, xem [mục 6](#gỡ-mảnh). Giao diện nói rõ khác biệt này.
 - **Ghép:** mỗi nửa gắn với `prompt_id` và `side`. Người chơi lẻ nhận đúng đề đó và vẽ bên còn lại. Bỏ qua nửa của chính mình, của người có quan hệ chặn, và nửa đã gặp; ưu tiên nửa ít được dùng nhất. Hết nửa mới thì cho lặp lại.
 - **Báo cho người chơi:** màn hình chờ nói trước mốc 12 giây; khi vẽ và khi reveal đều có nhãn "ghép với nửa tranh đã lưu", không hiện như người thật đang online.
 - **Kho trống:** nói rõ là chưa có nửa nào và tiếp tục chờ người thật.
@@ -115,16 +120,23 @@ Server nhận ra người chơi qua cookie và gửi lại toàn bộ trạng th
 | Client gửi | Server gửi |
 |---|---|
 | `hello {v}`, `ping {id}` | `welcome {now, state}`, `pong {id, now}` |
-| `queue.join`, `queue.leave` | `searching {since, savedAt}`, `matched {count, startsAt}` |
+| `queue.join`, `queue.leave` | `searching {since, savedAt}` (`savedAt: null` là kho trống), `matched {count, startsAt}` |
 | `room.create`, `room.join {code}`, `room.start`, `room.leave` | `lobby {code, count, isHost, expiresAt}` |
 | `draw.set {round, i, op}`: ghi đè op thứ `i` | `round {round, layout, seat, prompt, startsAt, endsAt, partner, ops?}` |
-| `draw.trim {round, n}`: undo | `peers {seats: [{seat, status}]}` |
-| `draw.sync {round, ops}`, `draw.final {round}` | `reveal {round, layout, prompt, pieces: [{seat, kind, ops}]}` |
+| `draw.trim {round, n}`: undo | `peers {seats: [{seat, status}]}`, gồm cả chính mình |
+| `draw.sync {round, ops}`, `draw.final {round}` | `reveal {round, layout, prompt, seat, half, pieces: [{seat, kind, ops}]}` |
 | `done {round, value}`, `rematch {round}` | `rematch {votes, of, deadline}`, `idle {reason}`, `error {code}` |
+
+- `prompt` luôn là `{vi, en}`; client tự chọn chữ theo ngôn ngữ của mình. Server không biết ngôn ngữ hay theme của ai, và lỗi luôn là mã, không phải câu chữ.
+- `partner`: `live/saved/seed`. `kind`: `live/left/saved/seed/removed`; `removed` luôn có `ops` rỗng.
+- Trong `reveal`, `seat` là mảnh của chính người nhận (`null` nếu chỉ xem link), `half` là `none/can_save/saved`. Client dựa vào đó để hiện nút gỡ mảnh, đồng ý lưu và rút.
+- `welcome.state` cho biết trạng thái; server gửi tiếp message ứng với trạng thái đó (`searching`, `lobby`, `matched`, `round` kèm `ops`, hoặc `reveal`).
+- Op bị từ chối thì server trả `error {code: 'bad_op'}` và client gửi lại cả mảnh bằng `draw.sync`.
+- Danh sách mã đầy đủ và luật kiểm tra nằm trong `shared/protocol.js`.
 
 `peers` chỉ có `drawing/done/offline/left`. **Không message nào chứa nét của người khác trước `reveal`**, nên việc giấu mảnh nằm ở giao thức chứ không ở giao diện.
 
-HTTP: `GET /api/pictures/:id`, `DELETE /api/pictures/:id`, `POST /api/pictures/:id/report|block`, `POST` và `DELETE /api/pictures/:id/saved-half`. `:id` chính là `round`, 128 bit ngẫu nhiên.
+HTTP: `GET /api/pictures/:id` (trả đúng một message `reveal`), `DELETE /api/pictures/:id/piece` (gỡ mảnh của mình), `POST /api/pictures/:id/report|block`, `POST` và `DELETE /api/pictures/:id/saved-half`. `:id` chính là `round`, 128 bit ngẫu nhiên, dạng base64url 22 ký tự. Lỗi trả `{code}`.
 
 ## 4. Dữ liệu nét vẽ và hiển thị
 
@@ -144,7 +156,26 @@ HTTP: `GET /api/pictures/:id`, `DELETE /api/pictures/:id`, `POST /api/pictures/:
 - Op đang vẽ được gửi mỗi 250 ms và khi nhấc bút, nên nét dài không bị mất. Op sai định dạng thì từ chối op đó, không hủy cả mảnh.
 - **Một hàm `drawPiece(ctx, ops, rect)` trong `shared/render.js`** dùng cho canvas khi vẽ, reveal, trang link và PNG. Khung luôn giữ đúng tỉ lệ, phần thừa của màn hình để trống.
 - PNG do trình duyệt vẽ lại từ nét của server, 1 đơn vị = 1 px. Server không nhận ảnh từ client. Hình học giống nhau trên mọi máy; khử răng cưa có thể lệch vài pixel giữa các trình duyệt.
+- Bảng màu: giấy và 8 màu mực, chung cho mọi theme.
 - `c` và `w` là id cố định: có thể chỉnh màu trước khi có tranh thật, sau đó chỉ được thêm.
+- Mảnh `removed` hiện là ô màu giấy, có nhãn "đã gỡ" trên trang (chữ theo ngôn ngữ người xem). PNG để trống ô đó, không ghi chữ, nên file tải về giống nhau ở mọi ngôn ngữ.
+
+### Dữ liệu đề bài và nửa mẫu
+
+```js
+// data/prompts.json
+[{ id: "cat-bus", layouts: [2, 3, 4], vi: "Con mèo lái xe buýt", en: "A cat driving a bus" }]
+// data/seed-halves.json: side 0 = trái, 1 = phải; mỗi cặp (prompt, side) chỉ có một
+[{ prompt: "cat-bus", side: 0, ops: [...] }]
+```
+
+Đề bắt buộc đủ hai ngôn ngữ, mỗi câu tối đa 80 ký tự. Tranh lưu `prompt_id`, nên `id` đã dùng thì không đổi và không xóa.
+
+### Theme và ngôn ngữ
+
+- `web/theme.js` chọn ngẫu nhiên trước khi hiện trang rồi nạp `web/themes/<id>.css`. Giá trị `?theme=` lạ thì chọn ngẫu nhiên.
+- Hiệu ứng reveal của từng theme làm bằng CSS trên cùng một cấu trúc HTML; tắt khi người chơi chọn giảm chuyển động.
+- `web/i18n.js` giữ mọi chữ giao diện của cả hai ngôn ngữ và cập nhật `<html lang>`. Đổi ngôn ngữ giữa vòng không tải lại trang và không mất nét.
 
 **Hạn chế:** gửi link vào ứng dụng chat sẽ chưa có ảnh xem trước, vì việc đó cần server vẽ PNG. Làm khi chuẩn bị đưa lên mạng.
 
@@ -164,20 +195,33 @@ HTTP: `GET /api/pictures/:id`, `DELETE /api/pictures/:id`, `POST /api/pictures/:
 
 ## 6. Lưu trữ, danh tính, an toàn
 
-**Bảng:** `players(id, token_hash, last_seen)`, `pictures(id, layout, prompt_id, created_at, status)`, `pieces(picture_id, seat, player_id, kind, ops)`, `saved_halves(id, source_picture_id, player_id, prompt_id, side, ops, status, uses)`, `seen_halves`, `blocks(player_id, blocked_id)`, `reports(picture_id, seat, reporter_id, reason, created_at)`.
+**Bảng:** `players(id, token_hash, last_seen)`, `pictures(id, layout, prompt_id, created_at, status)`, `pieces(picture_id, seat, player_id, kind, ops, saved_half_id)`, `saved_halves(id, source_picture_id, player_id, prompt_id, side, ops, status, uses)`, `seen_halves`, `blocks(player_id, blocked_id)`, `reports(picture_id, seat, reporter_id, reason, created_at)`.
 
 - **Danh tính:** server cấp token 256 bit trong cookie `HttpOnly; SameSite=Lax` (thêm `Secure` khi chạy HTTPS); DB chỉ lưu hash. Mất cookie là thành người mới.
 - **Không lộ id:** người khác chỉ thấy `seat` 0–3 của vòng đó. Chặn và báo cáo gửi `{picture, seat}`, server tự tra ra người. Có test quét mọi message và response để bảo đảm.
 - **Chặn:** chỉ người trong tranh mới chặn được, áp dụng hai chiều. **Báo cáo:** ai có link cũng gửi được, theo lý do chọn sẵn; tranh và nửa đã lưu từ nó bị ẩn ngay chờ xem lại.
-- **Gỡ tranh:** bất kỳ người chơi nào trong tranh cũng gỡ được link, áp dụng cho cả bức. Mỗi người tự rút nửa đã lưu của mình.
+- **Rút nửa đã lưu:** chỉ tác giả. Xóa nét trong kho nhưng giữ dòng `saved_halves` (`status = withdrawn`) để sau này gỡ mảnh vẫn tìm ra các tranh đã ghép.
 
 | Dữ liệu | Giữ bao lâu |
 |---|---|
-| Tranh và link | Đến khi bị gỡ |
+| Tranh và link | Không hết hạn; người vận hành có thể xóa do báo cáo |
+| Nét của một mảnh | Đến khi tác giả gỡ |
 | Nửa đã lưu | Đến khi tác giả rút hoặc bị xóa do báo cáo |
 | Báo cáo | 90 ngày |
 | Người chơi không quay lại | Xóa sau 180 ngày cùng danh sách chặn; tranh còn nhưng không gắn với ai |
 | IP | Chỉ trong RAM cho rate limit, không ghi DB hay log |
+
+### Gỡ mảnh
+
+Mỗi người chỉ gỡ được **mảnh của mình**, không gỡ được cả bức. Có bước xác nhận vì không hoàn tác được.
+
+1. Server xóa hẳn nét của mảnh và đổi `kind` thành `removed`. Link vẫn mở được, các mảnh khác giữ nguyên, ô bị gỡ để trống và có nhãn.
+2. Nếu mảnh đó đã được lưu để dùng lại (kể cả đã rút), nửa trong kho bị rút và nét của nó bị xóa khỏi **mọi tranh đã ghép với nó**, cũng thành `removed`. Lý do: tác giả muốn hình của mình biến mất, để lại bản sao là trái ý họ.
+3. Tất cả làm trong một transaction. Vòng đang chạy với nửa đó vẫn chơi tiếp, đến reveal thì ô đó là `removed`. Phòng đang xem reveal nhận lại message `reveal` mới; bản trong RAM cũng được thay.
+4. Khi mọi mảnh đều đã gỡ, link vẫn mở được nhưng chỉ báo "mọi mảnh của tranh này đã được gỡ", ẩn nút tải và chia sẻ. Suy ra từ các mảnh, không cần trạng thái riêng. Nếu còn hình mẫu của game thì hình đó vẫn hiện.
+5. `player_id` của mảnh được giữ để vẫn chặn được người đó; không hiện ra ngoài. Khôi phục sau báo cáo không làm nét đã gỡ quay lại.
+
+**Giới hạn cần nói rõ:** không thu hồi được PNG người khác đã tải; mất cookie thì không còn gỡ được.
 
 **Giới hạn:** message ≤ 96 KB; 20 message/giây (burst 40) và 128 KB/giây (burst 256 KB) mỗi socket; 20 socket mỗi IP; 10 lần nhập mã phòng/phút; 5 báo cáo/giờ. Kiểm tra `Origin` cho WebSocket và mọi POST/DELETE. Trang có CSP; chữ luôn chèn bằng `textContent`.
 
@@ -185,7 +229,7 @@ HTTP: `GET /api/pictures/:id`, `DELETE /api/pictures/:id`, `POST /api/pictures/:
 
 ## 7. Công việc
 
-Mỗi task do một sub-agent làm, chỉ sửa file trong cột của mình. Hai task cùng đợt chạy song song và không chung file. Kết thúc mỗi đợt chạy `npm test` toàn bộ.
+Mỗi task do một sub-agent làm, chỉ sửa file trong cột của mình. Các task cùng đợt chạy song song và không chung file. Kết thúc mỗi đợt chạy `npm test` toàn bộ.
 
 | Đợt | Task | File | Phụ thuộc |
 |---|---|---|---|
@@ -195,36 +239,40 @@ Mỗi task do một sub-agent làm, chỉ sửa file trong cột của mình. Ha
 | 3 | **T4** Vòng chơi | `server/room.js`, `test/room.test.js` | T1 |
 | 3 | **T5** Canvas và render | `shared/render.js`, `web/draw.js`, `web/dev-draw.html`, `test/render.test.js` | T1 |
 | 4 | **T6** Server | `server/{index,http,hub,limits}.js`, `test/server.test.js` | T2, T3, T4 |
-| 4 | **T7** Đề bài và nửa mẫu | `data/{prompts,seed-halves}.json`, `test/data.test.js` | T5 |
-| 5 | **T8** Giao diện chưa trang trí | `web/{index.html,app.js,net.js,reveal.js,picture.js,base.css}`, `web/theme.css` rỗng | T5, T6 |
+| 4 | **T7** Đề bài song ngữ và nửa mẫu | `data/{prompts,seed-halves}.json`, `test/data.test.js` | T5 |
+| 5 | **T8** Giao diện chưa trang trí | `web/{index.html,app.js,net.js,reveal.js,picture.js,theme.js,i18n.js,base.css}`, `web/themes/{a,b,c}.css` rỗng | T5, T6 |
 | 5 | **T9** Giả lập nhiều client | `test/sim.test.js`, `scripts/load.js` | T6, T7 |
 | 6 | **T10** Kiểm duyệt | `scripts/moderate.js`, `test/moderate.test.js` | T3, T6 |
-| 6 | **T11** Trang trí | `web/theme.css`, `web/assets/`, giá trị màu trong `shared/palette.js` | T8 và **thiết kế đã chọn** |
-| 7 | **T12** Kiểm tra cuối | `README.md`, `test/privacy.test.js`; lỗi giao lại cho task sở hữu file | Tất cả |
+| 6 | **T11a, T11b, T11c** Trang trí theme A, B, C (chạy song song) | Mỗi task: `web/themes/<id>.css`, `web/assets/<id>/` | T8, `docs/design/direction-<id>.html` |
+| 7 | **T12** Kiểm tra cuối | `README.md`, `test/privacy.test.js`, tinh chỉnh giá trị màu trong `shared/palette.js`; lỗi giao lại cho task sở hữu file | Tất cả |
 
-T8 tạo sẵn `web/theme.css` rỗng và nạp nó, nên T11 không phải sửa HTML. T1 chốt định dạng của hai file trong `data/`; T6 test bằng dữ liệu mẫu riêng nên không phải đợi T7. Nếu thiết kế chưa chọn xong, T11 dời lại, các task khác vẫn chạy. Sau đợt 5 có **bản chơi được đầu tiên** để bạn thử.
+T8 tạo sẵn ba file theme rỗng và nạp chúng, nên T11 không phải sửa HTML hay JS. T1 chốt định dạng của hai file trong `data/`; T6 test bằng dữ liệu mẫu riêng nên không phải đợi T7. Sau đợt 5 có **bản chơi được đầu tiên** để bạn thử.
 
 ### Tiêu chí hoàn thành
 
 Lệnh kiểm tra là `node --test test/<tên>.test.js` với file test của task, trừ khi ghi khác.
 
-- **T1:** kiểm tra được mọi message, op và định dạng file `data/`; từ chối op vượt từng giới hạn ở mục 4, nhận đúng ở biên. Các mảnh của mỗi layout phủ kín bảng, không chồng nhau. `ws` khóa đúng phiên bản.
+- **T1:** kiểm tra được mọi message, op và định dạng file `data/`; từ chối op vượt từng giới hạn ở mục 4, nhận đúng ở biên; đề thiếu một ngôn ngữ bị từ chối. Các mảnh của mỗi layout phủ kín bảng, không chồng nhau. `ws` khóa đúng phiên bản.
 - **T2:** hàm thuần, thời gian truyền vào. Test đủ các dòng ở bảng ví dụ và các mốc 5/8/12 giây; n từ 2 đến 40 không có phòng 1 hay quá 4 người; các trường hợp chặn, gồm bước lấy người từ phòng ≥ 3.
-- **T3:** tạo được DB mới và mở lại DB cũ; chọn nửa đúng luật ở mục 2; gỡ tranh, rút nửa và chặn hoạt động; DB không chứa token gốc; `cleanup(now)` dọn đúng mốc 90 và 180 ngày.
-- **T4:** thời gian giả. Test rời ở phòng 2/3/4, nét muộn trong và sau 1.5 giây, nối lại, `done` bật rồi tắt, rematch 4 còn 3 còn 1, và người chốt danh sách khi hết đếm ngược.
+- **T3:** tạo được DB mới và mở lại DB cũ; chọn nửa đúng luật ở mục 2; rút nửa và chặn hoạt động; gỡ mảnh đúng 5 điểm ở mục 6, gồm xóa lan sang tranh đã ghép kể cả khi nửa đã rút từ trước, và không gỡ được mảnh của người khác; bật `secure_delete` để nét đã xóa không còn trong file; DB không chứa token gốc; `cleanup(now)` dọn đúng mốc 90 và 180 ngày.
+- **T4:** thời gian giả. Test rời ở phòng 2/3/4, nét muộn trong và sau 1.5 giây, nối lại, `done` bật rồi tắt, rematch 4 còn 3 còn 1, nửa đã lưu bị gỡ giữa vòng, và người chốt danh sách khi hết đếm ngược.
 - **T5:** test chuỗi lệnh canvas bằng context giả. Mở `dev-draw.html`: 4 cỡ cọ, tẩy, undo, clear rồi undo, chuột và cảm ứng; đổi cỡ cửa sổ không méo hình.
-- **T6:** `npm start` chạy ở `localhost:3000`, nạp nửa mẫu một lần, gọi `cleanup` khi khởi động và mỗi ngày; sai `Origin`, message quá lớn hoặc quá nhanh đều bị chặn mà server không sập; hủy tìm phòng hoạt động.
-- **T7:** ≥ 60 đề tự viết, mỗi đề ghi layout phù hợp, ít nhất 25 đề cho mỗi layout; 12 nửa mẫu hợp lệ theo `shared/ops.js` và đủ cặp trái/phải.
-- **T8:** chơi trọn vòng bằng 2 trình duyệt; tìm phòng có nút hủy; tải lại trang giữa vòng không mất tranh; tải PNG, mở link, báo cáo, chặn và đồng ý lưu nửa đều dùng được; điều khiển được bằng bàn phím và có nhãn cho trình đọc màn hình.
+- **T6:** `npm start` chạy ở `localhost:3000`, nạp nửa mẫu một lần, gọi `cleanup` khi khởi động và mỗi ngày; sai `Origin`, message quá lớn hoặc quá nhanh đều bị chặn mà server không sập; hủy tìm phòng hoạt động; gỡ mảnh thì người đang xem reveal thấy ngay.
+- **T7:** ≥ 60 đề tự viết, đủ tiếng Việt và tiếng Anh đọc tự nhiên (không dịch từng chữ), mỗi đề ghi layout phù hợp, ít nhất 25 đề cho mỗi layout; 12 nửa mẫu hợp lệ theo `shared/ops.js` và đủ cặp trái/phải.
+- **T8:** chơi trọn vòng bằng 2 trình duyệt; tìm phòng có nút hủy; tải lại trang giữa vòng không mất tranh; tải PNG, mở link, báo cáo, chặn, gỡ mảnh của mình, đồng ý lưu và rút nửa đều dùng được; hai trình duyệt khác ngôn ngữ chơi chung, mỗi bên thấy đề bằng tiếng của mình; đổi ngôn ngữ giữa vòng không mất nét, tải lại vẫn nhớ; hai ngôn ngữ có cùng bộ khóa chữ; `?theme=` ép đúng theme, không có thì ngẫu nhiên; điều khiển được bằng bàn phím và có nhãn cho trình đọc màn hình.
 - **T9:** server thật, thời lượng rút ngắn, client WebSocket thật. Phòng 2, 3, 4; 5 và 7 người vào cùng lúc; người lẻ nhận nửa đã lưu; rời, rớt mạng và nối lại; rematch; **không ai nhận nét người khác trước reveal**. `node scripts/load.js 200`: 200 client chơi xong, không lỗi, in ra độ trễ.
 - **T10:** liệt kê, khôi phục, xóa mục bị báo cáo.
-- **T11:** khớp thiết kế đã chọn ở khổ điện thoại và máy tính; độ tương phản đạt WCAG AA; `npm test` vẫn qua.
-- **T12:** `npm test` qua; test quét không thấy id hay token; review bảo mật không còn lỗi nghiêm trọng; README đủ để chạy từ đầu.
+- **T11a/b/c:** khớp thiết kế tương ứng ở khổ điện thoại và máy tính, hiện đúng tên theme, có hiệu ứng reveal riêng; khung vẽ và tranh dùng màu trong `shared/palette.js`, không dùng màu của theme; chữ của cả hai ngôn ngữ không tràn, font có đủ dấu tiếng Việt; độ tương phản đạt WCAG AA; `npm test` vẫn qua.
+- **T12:** `npm test` qua; test quét không thấy id hay token; review bảo mật không còn lỗi nghiêm trọng; cùng một tranh tải PNG ở ba theme cho kết quả giống nhau; README đủ để chạy từ đầu.
 
 **Thử trên một máy:** hai tab cùng trình duyệt là cùng một người chơi. Muốn đủ 4 người, dùng Chrome, Chrome ẩn danh, Firefox và Firefox ẩn danh, hoặc điện thoại cùng mạng LAN.
 
-## 8. Cần bạn quyết định
+## 8. Quyết định đã chốt
 
-1. **Ngôn ngữ của giao diện và đề bài.** Bản đầu chỉ có một ngôn ngữ. Đề xuất: tiếng Việt. Cần trước T7.
-2. **Lưu nửa tranh chỉ khi tác giả bấm đồng ý từng bức.** Đề xuất: có. Đổi lại, kho lớn chậm và thời gian đầu người chơi lẻ sẽ gặp lại 12 hình mẫu.
-3. **Ai trong tranh cũng gỡ được cả bức.** Đề xuất: có, ưu tiên riêng tư; nghĩa là link "vĩnh viễn" có thể mất do người cùng vẽ gỡ.
+Người dùng duyệt ngày 2026-12-22. Các phần khác của plan giữ nguyên.
+
+1. **Theme:** dùng cả ba thiết kế trong `docs/design/`: A Blinds Up, B Paste Crew, C Clack. Trình duyệt chọn ngẫu nhiên một theme mỗi lần tải trang. Cách hiểu chi tiết: A6–A8.
+2. **Ngôn ngữ:** tiếng Việt và tiếng Anh, cho cả giao diện và đề bài. Cách hiểu chi tiết: A9.
+3. **Lưu nửa tranh để dùng lại:** chỉ khi tác giả đồng ý cho đúng bức đó. Đổi lại, kho lớn chậm và thời gian đầu người chơi lẻ sẽ gặp lại 12 hình mẫu.
+4. **Gỡ:** mỗi người chỉ gỡ mảnh của mình; link và mảnh của người khác còn lại, ô bị gỡ để trống và có nhãn. Nửa đã lưu từ mảnh đó cũng bị rút. Hai điểm do ta tự quyết, xem [Gỡ mảnh](#gỡ-mảnh): nét cũng biến mất khỏi các tranh đã ghép với nửa đó; gỡ hết mọi mảnh thì link còn nhưng báo tranh trống.
+5. **Git:** dùng từ bây giờ, nhánh `feat/draw-game/base`.
