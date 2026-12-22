@@ -1,0 +1,13 @@
+# Bản chơi nhiều người trên Render: https://render.com/deploy?repo=https://github.com/Heizdoobert/Art_game
+# Gói free: ngủ khi không ai chơi, và mất database (tranh đã lưu, link tranh) mỗi lần ngủ hay deploy lại.
+services:
+  - type: web
+    name: guess-what
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: feat/draw-game/base
+    healthCheckPath: /
+    envVars:
+      - key: TRUST_PROXY
+        value: "1"

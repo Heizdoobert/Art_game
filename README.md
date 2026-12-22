@@ -81,6 +81,10 @@ docker start guess-what
 - **Ổ đĩa bền** cho `/data` (hoặc thư mục chứa `DB_PATH`), và tự sao lưu file database.
 - Trước khi mở công khai, lưu ý: nửa tranh được đồng ý lưu vào kho ngay, chưa qua duyệt; game chưa có trang chính sách riêng tư.
 
+### Render
+
+`render.yaml` có sẵn cấu hình: mở https://render.com/deploy?repo=https://github.com/Heizdoobert/Art_game và đăng nhập. Địa chỉ công khai được tự nhận. Gói miễn phí ngủ khi không ai chơi (lần vào sau phải chờ khởi động) và không có ổ đĩa bền, nên tranh đã lưu và link tranh mất mỗi lần ngủ.
+
 ## Bản chơi một mình trên GitHub Pages
 
 Pages chỉ phục vụ file tĩnh, nên bản ở đó chạy luật chơi ngay trong trình duyệt: một người vẽ một nửa, nửa kia là hình mẫu. Không có ghép người lạ, phòng riêng, link chia sẻ hay kho tranh; những thứ đó cần server.
@@ -88,6 +92,8 @@ Pages chỉ phục vụ file tĩnh, nên bản ở đó chạy luật chơi ngay
 ```sh
 node scripts/build-pages.js dist
 ```
+
+Đặt `ONLINE_URL=https://<địa chỉ server>` khi dựng thì trang có thêm nút vẽ cùng người lạ và rủ bạn bè, dẫn sang server đó. Trên GitHub, đặt nó ở Settings > Secrets and variables > Actions > Variables rồi chạy lại workflow.
 
 Workflow `.github/workflows/static.yml` tự dựng và đăng bản này mỗi lần push vào `feat/draw-game/base`.
 

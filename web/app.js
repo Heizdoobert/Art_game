@@ -5,7 +5,7 @@ import { COLORS, BRUSHES } from '../shared/palette.js';
 import { isRoomCode, isRoundId } from '../shared/protocol.js';
 import { createPad } from './draw.js';
 import { say, t, lang, setLang, translate } from './i18n.js';
-import { HOME, SOLO, api, createNet } from './net.js';
+import { HOME, ONLINE, SOLO, api, createNet } from './net.js';
 import { createPictureView } from './picture.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -320,7 +320,15 @@ const handlers = {
       renderRematch();
     } else if (screen === 'draw' || screen === 'countdown' || screen === 'lobby') goHome('lost', { tone: 'error' });
     else if (screen === 'search') goHome();
-    else show('home');
+    else {
+      show('home');
+      // Từ trang GitHub Pages sang: bắt đầu luôn việc người chơi vừa chọn ở đó.
+      const wanted = { '#play': '#play', '#invite': '#invite' }[location.hash];
+      if (!SOLO && wanted) {
+        history.replaceState(null, '', location.pathname + location.search);
+        $(wanted).click();
+      }
+    }
   },
 
   searching(m) {
@@ -515,10 +523,16 @@ document.title = GAME_NAME;
 COLORS.forEach((hex, c) => document.documentElement.style.setProperty(c ? `--ink-${c}` : '--paper', hex));
 buildTools();
 if (SOLO) {
+  $('#rv-nolink').dataset.i18n = 'noLinkSolo';
+}
+if (SOLO && ONLINE) {
+  $('#solo').hidden = false;
+  $('#solo').onclick = $('#play').onclick;
+  for (const id of ['#play', '#invite']) $(id).onclick = () => location.assign(`${ONLINE}/${location.search}${id}`);
+} else if (SOLO) {
   $('#invite').hidden = true;
   $('#play').dataset.i18n = 'playSolo';
   $('[data-i18n=pitch]').dataset.i18n = 'pitchSolo';
-  $('#rv-nolink').dataset.i18n = 'noLinkSolo';
 }
 translate();
 renderLang();

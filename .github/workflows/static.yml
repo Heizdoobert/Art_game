@@ -41,6 +41,9 @@ jobs:
         run: node --test --test-timeout=30000 test/pages.test.js
       - name: Build single-player version
         run: node scripts/build-pages.js dist
+        env:
+          # Settings > Secrets and variables > Actions > Variables
+          ONLINE_URL: ${{ vars.ONLINE_URL }}
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

@@ -78,3 +78,11 @@ test('chơi một mình trong trình duyệt: vẽ, xong, reveal, vòng sau là 
   assert.equal(log.filter((m) => m.t === 'round').length, 2);
   net.send({ t: 'room.leave' });
 });
+
+test('ONLINE_URL: ghi vào bản dựng, từ chối địa chỉ lạ', (t) => {
+  const out = mkdtempSync(join(tmpdir(), 'pages-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  for (const bad of ["https://a.b/x", "javascript:alert(1)", "https://a.b';alert(1)//"]) assert.throws(() => buildPages(out, bad));
+  buildPages(out, 'https://ve.example');
+  assert.match(readFileSync(join(out, 'net.js'), 'utf8'), /ONLINE = 'https:\/\/ve\.example'/);
+});

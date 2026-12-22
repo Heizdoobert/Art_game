@@ -4,6 +4,8 @@ import { createRoom } from '../server/room.js';
 
 export const SOLO = true;
 export const HOME = './';
+// scripts/build-pages.js điền địa chỉ server chơi nhiều người; rỗng thì trang chỉ có bản một mình.
+export const ONLINE = '';
 
 const ME = 1;
 const SEEN = 'seen-halves';

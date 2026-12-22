@@ -4,6 +4,7 @@
 //   DB_PATH        mặc định data/game.sqlite; tên nên có ".sqlite" để git bỏ qua
 //                  Mỗi lần ghi chặn server: ~180 ms trên ổ NTFS của dự án, ~18 ms trên ổ hệ thống. Nên trỏ sang ổ nhanh
 //   PUBLIC_ORIGIN  ví dụ https://ve.example. Bắt buộc khi dùng tên miền; https thì cookie có Secure
+//                  Trên Render thì tự lấy từ RENDER_EXTERNAL_URL
 //   TRUST_PROXY=1  chỉ khi có đúng một reverse proxy của ta đứng trước và nó ghi X-Forwarded-For
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -112,7 +113,8 @@ export async function startServer({
 }
 
 if (import.meta.main) {
-  const { PORT = '3000', HOST = '127.0.0.1', DB_PATH, PUBLIC_ORIGIN, TRUST_PROXY } = process.env;
+  const { PORT = '3000', HOST = '127.0.0.1', DB_PATH, TRUST_PROXY } = process.env;
+  const PUBLIC_ORIGIN = process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL;
   try {
     const port = Number(PORT);
     if (!/^\d+$/.test(PORT) || port > 65_535) throw new StartError(`PORT không hợp lệ: ${PORT}`);

@@ -1,11 +1,15 @@
 // Dựng bản tĩnh chơi một mình cho GitHub Pages: node scripts/build-pages.js [thư mục, mặc định dist]
+// ONLINE_URL (không bắt buộc): địa chỉ server chơi nhiều người, ví dụ https://ve.example
 // Pages đặt trang dưới /<tên repo>/, nên mọi đường dẫn gốc trong web/ được đổi thành tương đối.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
 
-export function buildPages(out) {
+export function buildPages(out, online = '') {
+  if (online && (!/^https?:/.test(online) || new URL(online).origin !== online)) {
+    throw new Error(`ONLINE_URL phải có dạng https://ten-mien, không có đường dẫn: ${online}`);
+  }
   if (existsSync(out) && readdirSync(out).length && !existsSync(join(out, 'net.js'))) {
     throw new Error(`${out} đang chứa thứ khác, không ghi đè`);
   }
@@ -21,6 +25,7 @@ export function buildPages(out) {
   for (const file of readdirSync(out).filter((f) => extname(f) === '.js')) {
     edit(file, (s) => s.replaceAll("'../shared/", "'./shared/").replaceAll("'../server/", "'./"));
   }
+  edit('net.js', (s) => s.replace("ONLINE = ''", `ONLINE = '${online}'`));
   edit('theme.js', (s) => s.replace('href="/themes/', 'href="./themes/'));
   for (const file of readdirSync(join(out, 'themes'))) {
     edit(join('themes', file), (s) => s.replace(/url\((["']?)\/assets\//g, 'url($1../assets/'));
@@ -29,6 +34,6 @@ export function buildPages(out) {
 
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const out = resolve(process.argv[2] ?? 'dist');
-  buildPages(out);
+  buildPages(out, process.env.ONLINE_URL);
   console.log(`Đã dựng ${out}`);
 }
