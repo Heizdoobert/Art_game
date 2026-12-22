@@ -1,0 +1,11 @@
+# Danh sách cho phép: chặn hết, chỉ mở những gì image cần.
+*
+!package.json
+!package-lock.json
+!server
+!shared
+!web
+!data/*.json
+!scripts/moderate.js
+**/.*
+**/*.sqlite*

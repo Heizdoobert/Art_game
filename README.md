@@ -1,0 +1,135 @@
+# Guess What
+
+**English:** Guess What is a web drawing party game for 2–4 people. Everyone draws one piece of the same picture in 40 seconds without seeing the others, then the pieces are joined. It needs a Node 24 server (one dependency, `ws`; SQLite via `node:sqlite`), so it cannot run on static hosting.
+
+## Trò chơi
+
+- 2–4 người nhận cùng một đề. Mỗi người vẽ một mảnh trong 40 giây, không thấy mảnh của người khác. Hết giờ, hoặc khi mọi người bấm xong, các mảnh được ghép lại.
+- Chơi với người lạ, hoặc tạo phòng riêng và gửi mã hay link cho bạn bè.
+- Người chơi lẻ, chờ 12 giây không có ai, được ghép với một nửa tranh đã lưu. Nửa đó luôn có nhãn: của người chơi trước (chỉ khi tác giả đồng ý), hoặc hình mẫu của game.
+- Giao diện và đề bài có tiếng Việt và tiếng Anh.
+- Có ba giao diện, chọn ngẫu nhiên mỗi lần tải trang. Thêm `?theme=a`, `?theme=b` hoặc `?theme=c` để ép một giao diện.
+
+## Chạy trên máy mình
+
+Cần Node 24 trở lên.
+
+```sh
+npm ci
+npm start
+```
+
+Mở http://localhost:3000. Dừng bằng Ctrl+C.
+
+- Hai người chơi trên cùng một máy cần hai hồ sơ trình duyệt khác nhau (hoặc một cửa sổ thường và một cửa sổ ẩn danh, hoặc hai trình duyệt). Hai tab cùng hồ sơ là cùng một người chơi.
+- Dữ liệu nằm ở `data/game.sqlite`. Mỗi lần ghi database chặn server, nên đặt file trên ổ đĩa cục bộ, nhanh:
+
+```sh
+DB_PATH="$HOME/guess-what.sqlite" npm start
+```
+
+## Chơi trong mạng LAN
+
+```sh
+HOST=0.0.0.0 npm start
+```
+
+Máy khác mở `http://<địa chỉ IP của máy chạy server>:3000`. Phải dùng địa chỉ IP: khi chưa đặt `PUBLIC_ORIGIN`, server từ chối kết nối game đi qua tên máy hay tên miền. **Ai trong cùng mạng cũng vào chơi được**, nên chỉ bật ở mạng bạn tin.
+
+## Biến môi trường
+
+Đều không bắt buộc.
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `PORT` | `3000` | Số nguyên 0–65535 (0: hệ điều hành chọn cổng). Giá trị khác thì server báo lỗi và thoát |
+| `HOST` | `127.0.0.1` (trong image: `0.0.0.0`) | Địa chỉ lắng nghe. `127.0.0.1` là chỉ máy này. Đừng đặt chuỗi rỗng: server sẽ lắng nghe trên mọi địa chỉ |
+| `DB_PATH` | `data/game.sqlite` trong thư mục dự án (trong image: `/data/game.sqlite`) | File SQLite. Thư mục chứa nó phải có sẵn. Đường dẫn tương đối tính từ thư mục đang đứng. Nên để tên có `.sqlite` để git bỏ qua |
+| `PUBLIC_ORIGIN` | không đặt | Địa chỉ người chơi mở, ví dụ `https://ve.example`: có `http` hoặc `https`, viết thường, không có đường dẫn, dấu `/` cuối hay cổng mặc định. Đặt rồi thì **chỉ** địa chỉ này chơi được, kể cả `localhost` và IP cũng bị từ chối. `https` thì cookie có `Secure`. Không đặt thì chỉ nhận `http://localhost` hoặc `http://<IP>` |
+| `TRUST_PROXY` | tắt | Chỉ giá trị `1` mới bật: lấy địa chỉ người chơi từ mục cuối của `X-Forwarded-For` |
+
+## Test và thử tải
+
+```sh
+npm test
+node scripts/load.js 200
+```
+
+`load.js` tự chạy một server riêng với database tạm, cho 200 client giả chơi một vòng và in độ trễ. Đổi số để thử mức khác. Lệnh thoát với mã 1 nếu có lỗi.
+
+## Docker
+
+```sh
+docker build -t guess-what .
+docker run -d --name guess-what -p 127.0.0.1:3000:3000 -v guess-what-data:/data guess-what
+docker stop guess-what
+docker start guess-what
+```
+
+- Mở http://127.0.0.1:3000. Để máy khác trong mạng vào được, đổi `-p` thành `-p 3000:3000`.
+- Dữ liệu nằm trong volume `guess-what-data`, còn nguyên khi dừng hay tạo lại container. Container chạy bằng user `node` (uid 1000); nếu gắn thư mục của máy vào `/data` thì user này phải ghi được.
+- Biến môi trường truyền bằng `-e`, ví dụ `-e PUBLIC_ORIGIN=https://ve.example -e TRUST_PROXY=1`.
+
+## Đưa lên máy chủ
+
+Áp dụng cho mọi nơi chạy được tiến trình Node 24 hoặc container:
+
+- **Chỉ chạy một bản (instance).** Hàng chờ, phòng và giới hạn tần suất nằm trong RAM. Khởi động lại thì mất các vòng đang chơi; tranh đã ghép xong vẫn còn.
+- **HTTPS có hỗ trợ WebSocket** (đường dẫn `/ws`).
+- Đặt `PUBLIC_ORIGIN` đúng địa chỉ công khai.
+- `TRUST_PROXY=1` **chỉ khi** có đúng một reverse proxy đứng trước, proxy đó ghi `X-Forwarded-For`, và không ai gọi thẳng vào server được. Sai thì người chơi giả được địa chỉ, hoặc mọi người bị tính chung một địa chỉ (tối đa 20 kết nối).
+- **Ổ đĩa bền** cho `/data` (hoặc thư mục chứa `DB_PATH`), và tự sao lưu file database.
+- Trước khi mở công khai, lưu ý: nửa tranh được đồng ý lưu vào kho ngay, chưa qua duyệt; game chưa có trang chính sách riêng tư.
+
+**GitHub Pages không chạy được game này**, vì Pages chỉ phục vụ file tĩnh, còn game cần server.
+
+## Kiểm duyệt
+
+Ai có link cũng báo cáo được một tranh; tranh bị ẩn ngay. Người vận hành xem lại trên máy chạy server (server đang chạy cũng được):
+
+```sh
+node scripts/moderate.js list
+node scripts/moderate.js show <mã tranh> --out tranh.svg
+node scripts/moderate.js restore <mã tranh>
+node scripts/moderate.js delete <mã tranh> --yes
+```
+
+`delete` không hoàn tác được. `show` không ghi đè file có sẵn, trừ khi thêm `--force`. Database lấy từ `--db <file>`, rồi `DB_PATH`, rồi `data/game.sqlite`.
+
+Với Docker:
+
+```sh
+docker exec guess-what node scripts/moderate.js list
+docker exec guess-what node scripts/moderate.js show <mã tranh> --out /data/tranh.svg
+docker cp guess-what:/data/tranh.svg .
+```
+
+## Dữ liệu được lưu
+
+Không có tài khoản, không hỏi tên hay email. Trình duyệt giữ một cookie ngẫu nhiên (`HttpOnly`, hạn 180 ngày, gia hạn khi quay lại); database chỉ lưu mã băm của nó. Ngôn ngữ đã chọn nhớ trong trình duyệt.
+
+| Dữ liệu | Giữ bao lâu |
+|---|---|
+| Người chơi: mã băm của cookie, lần cuối ghé | Xóa sau hơn 180 ngày không quay lại, cùng danh sách chặn và danh sách nửa tranh đã gặp. Tranh còn lại nhưng không gắn với ai |
+| Tranh và nét vẽ (mã tranh, đề, thời điểm, ai vẽ mảnh nào) | Không hết hạn. Tác giả gỡ được mảnh của mình; người vận hành xóa được tranh (khi đó chỉ còn dòng thông tin, không còn nét) |
+| Nửa tranh đã lưu để ghép cho người chơi lẻ | Đến khi tác giả rút hoặc gỡ, hoặc người vận hành xóa |
+| Báo cáo (mảnh, lý do, thời điểm, người báo) | Hơn 90 ngày thì xóa. Tranh đang ẩn vẫn ẩn cho đến khi người vận hành xử lý |
+| Địa chỉ IP | Chỉ trong RAM để giới hạn tần suất, không ghi xuống database hay log |
+
+Việc dọn dữ liệu cũ chạy lúc server khởi động và mỗi ngày một lần. Ai có link đều xem được tranh; không có trang liệt kê tranh. Ảnh người khác đã tải về thì không thu hồi được. Mất cookie thì không còn gỡ hay rút được.
+
+## Thư mục
+
+| Thư mục | Nội dung |
+|---|---|
+| `server/` | HTTP, WebSocket, ghép phòng, vòng chơi, database |
+| `shared/` | Luật, giao thức và cách vẽ, dùng chung cho server và trình duyệt |
+| `web/` | Giao diện; `themes/` và `assets/` cho ba giao diện |
+| `data/` | Đề bài song ngữ và các nửa tranh mẫu |
+| `scripts/` | Kiểm duyệt và thử tải |
+| `test/` | Test (`node --test`) |
+| `docs/` | Ghi chép thiết kế |
+
+## Font
+
+Các font trong `web/assets/` (Fraunces, Nunito, Big Shoulders Display, Overpass, Baloo 2, Lexend) theo giấy phép SIL Open Font License 1.1; bản giấy phép nằm cạnh từng font (`*-OFL.txt`).
