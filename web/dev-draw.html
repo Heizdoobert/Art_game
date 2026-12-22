@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thử khung vẽ</title>
+<style>
+  body { margin: 8px; font: 14px system-ui, sans-serif; background: #ccc; }
+  button { font: inherit; padding: 6px 10px; margin: 0 2px 4px 0; border: 2px solid #777; border-radius: 6px; }
+  button[aria-pressed="true"] { border-color: #000; box-shadow: 0 0 0 2px #fff inset; }
+  .swatch { width: 34px; height: 34px; }
+  canvas { display: block; }
+  #log { font: 12px monospace; white-space: pre-wrap; word-break: break-all; }
+</style>
+<body>
+<div id="layouts"></div>
+<div id="colors"></div>
+<div id="brushes"></div>
+<div>
+  <button id="undo">Undo</button><button id="clear">Xóa hết</button><button id="lock">Khóa</button>
+  <button id="reload">Nạp lại nét</button><button id="png">Xem PNG mảnh</button>
+</div>
+<canvas id="pad" aria-label="Khung vẽ"></canvas>
+<div id="log"></div>
+<img id="out" alt="" style="max-width: 320px">
+<script type="module">
+  import { createPad } from './draw.js';
+  import { COLORS, BRUSHES } from '../shared/palette.js';
+  import { LAYOUTS } from '../shared/layouts.js';
+  import { drawPiece } from '../shared/render.js';
+
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('pad');
+  let pad, layout, locked = false, color = 1, brush = 1, sent = 0;
+
+  function onSend(m) {
+    const info = m.t === 'draw.set' ? `i=${m.i} points=${m.op.p ? m.op.p.length / 2 : 'clear'}`
+      : m.t === 'draw.trim' ? `n=${m.n}` : `ops=${m.ops.length}`;
+    $('log').textContent = `#${++sent} ${m.t} ${info} | ops trong khung: ${pad.getOps().length}`;
+  }
+
+  function buttons(box, values, label, current, pick) {
+    values.forEach((v, i) => {
+      const b = document.createElement('button');
+      label(b, v, i);
+      b.setAttribute('aria-pressed', String(v === current));
+      b.onclick = () => {
+        pick(v);
+        for (const other of box.children) other.setAttribute('aria-pressed', String(other === b));
+      };
+      box.append(b);
+    });
+  }
+
+  function start(l) {
+    const ops = pad && l === layout ? pad.getOps() : [];
+    pad?.destroy();
+    layout = l;
+    const { w, h } = LAYOUTS[l].pieces[0];
+    // Vừa cả chiều ngang lẫn chiều cao màn hình.
+    canvas.style.width = `min(100%, ${(70 * w) / h}vh)`;
+    pad = createPad(canvas, { layout: l, onSend });
+    pad.load(ops);
+    pad.setColor(color);
+    pad.setBrush(brush);
+    if (locked) pad.lock();
+    window.pad = pad; // để thử trong console
+  }
+
+  buttons($('layouts'), [2, 3, 4], (b, v) => { b.textContent = `${v} người`; }, 2, start);
+  buttons($('colors'), COLORS.map((_, i) => i), (b, i) => {
+    b.className = 'swatch';
+    b.style.background = COLORS[i];
+    b.setAttribute('aria-label', i ? `màu ${i}` : 'tẩy');
+    if (!i) b.textContent = 'T';
+  }, color, (c) => { color = c; pad.setColor(c); });
+  buttons($('brushes'), BRUSHES.map((_, i) => i), (b, i) => { b.textContent = `cọ ${BRUSHES[i]}`; }, brush,
+    (w) => { brush = w; pad.setBrush(w); });
+
+  $('undo').onclick = () => pad.undo();
+  $('clear').onclick = () => pad.clear();
+  $('lock').onclick = () => {
+    locked = !locked;
+    locked ? pad.lock() : pad.unlock();
+    $('lock').textContent = locked ? 'Mở khóa' : 'Khóa';
+  };
+  $('reload').onclick = () => start(layout);
+  $('png').onclick = () => {
+    const { w, h } = LAYOUTS[layout].pieces[0];
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    drawPiece(c.getContext('2d'), pad.getOps(), { x: 0, y: 0, w, h });
+    $('out').src = c.toDataURL('image/png');
+  };
+  start(2);
+</script>
