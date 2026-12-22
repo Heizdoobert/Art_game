@@ -146,6 +146,7 @@ input[type=text], select { border-color: #cbd6d2; }
 .screen-reveal > .meta, .screen-reveal > .note { flex: none; }
 /* Nhãn "nửa đã lưu" cài lên góc trên phải của khung. */
 #rv-tag { order: -1; align-self: flex-end; margin: 0 calc((100% - var(--fw)) / 2 - 8px) -26px 0; position: relative; z-index: 1; border: 2px solid var(--frame); }
+.screen-reveal:has(.pc[data-seat="0"]:is([data-kind=saved], [data-kind=seed])) #rv-tag { align-self: flex-start; margin: 0 0 -26px calc((100% - var(--fw)) / 2 - 8px); }
 .screen-reveal > .prompt { order: -2; }
 .screen-reveal > :not(.prompt, #rv-tag) { order: 0; }
 .reuse { padding: 12px; }

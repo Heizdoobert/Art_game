@@ -113,6 +113,7 @@ html[lang=en][data-theme=b] .hero .tile[data-seat="3"]::after { content: "Your s
 [data-theme=b] .screen-reveal[data-layout="3"] .frame { width: min(100% - 56px, 37dvh, 400px); }
 [data-theme=b] .screen-reveal > .prompt { order: -2; }
 [data-theme=b] .screen-reveal > #rv-tag { order: -1; align-self: flex-end; margin: 0 8px -8px 0; border: 2px solid var(--frame); }
+[data-theme=b] .screen-reveal:has(.pc[data-seat="0"]:is([data-kind=saved], [data-kind=seed])) > #rv-tag { align-self: flex-start; margin: 0 0 -8px 8px; }
 [data-theme=b] .screen-reveal > .meta { font-weight: 500; }
 [data-theme=b] .screen-reveal > .dock { gap: 10px; padding-block: 14px 16px; }
 [data-theme=b] .actions-next { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
