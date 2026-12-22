@@ -1,6 +1,6 @@
 # Guess What
 
-**English:** Guess What is a web drawing party game for 2–4 people. Everyone draws one piece of the same picture in 40 seconds without seeing the others, then the pieces are joined. It needs a Node 24 server (one dependency, `ws`; SQLite via `node:sqlite`), so it cannot run on static hosting.
+**English:** Guess What is a web drawing party game for 2–4 people. Everyone draws one piece of the same picture in 40 seconds without seeing the others, then the pieces are joined. It needs a Node 24 server (one dependency, `ws`; SQLite via `node:sqlite`), so online play needs a server; a single-player build runs on GitHub Pages.
 
 ## Trò chơi
 
@@ -81,7 +81,15 @@ docker start guess-what
 - **Ổ đĩa bền** cho `/data` (hoặc thư mục chứa `DB_PATH`), và tự sao lưu file database.
 - Trước khi mở công khai, lưu ý: nửa tranh được đồng ý lưu vào kho ngay, chưa qua duyệt; game chưa có trang chính sách riêng tư.
 
-**GitHub Pages không chạy được game này**, vì Pages chỉ phục vụ file tĩnh, còn game cần server.
+## Bản chơi một mình trên GitHub Pages
+
+Pages chỉ phục vụ file tĩnh, nên bản ở đó chạy luật chơi ngay trong trình duyệt: một người vẽ một nửa, nửa kia là hình mẫu. Không có ghép người lạ, phòng riêng, link chia sẻ hay kho tranh; những thứ đó cần server.
+
+```sh
+node scripts/build-pages.js dist
+```
+
+Workflow `.github/workflows/static.yml` tự dựng và đăng bản này mỗi lần push vào `feat/draw-game/base`.
 
 ## Kiểm duyệt
 
@@ -125,6 +133,7 @@ Việc dọn dữ liệu cũ chạy lúc server khởi động và mỗi ngày m
 | `server/` | HTTP, WebSocket, ghép phòng, vòng chơi, database |
 | `shared/` | Luật, giao thức và cách vẽ, dùng chung cho server và trình duyệt |
 | `web/` | Giao diện; `themes/` và `assets/` cho ba giao diện |
+| `pages/` | Phần thay kết nối server trong bản GitHub Pages |
 | `data/` | Đề bài song ngữ và các nửa tranh mẫu |
 | `scripts/` | Kiểm duyệt và thử tải |
 | `test/` | Test (`node --test`) |
