@@ -8,6 +8,3 @@ services:
     region: singapore
     branch: feat/draw-game/base
     healthCheckPath: /
-    envVars:
-      - key: TRUST_PROXY
-        value: "1"

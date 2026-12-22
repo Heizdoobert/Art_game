@@ -577,3 +577,12 @@ test('chạy như npm start: in địa chỉ, SIGTERM thì thoát 0; cổng bậ
   ok.child.kill('SIGTERM');
   assert.deepEqual(await once(ok.child, 'exit'), [0, null]);
 });
+
+test('sau Cloudflare: đếm theo CF-Connecting-IP, bỏ qua X-Forwarded-For', () => {
+  const at = (headers, trust = 'cloudflare') => clientAddress({ headers, socket: { remoteAddress: '10.0.0.1' } }, trust);
+  assert.equal(at({ 'cf-connecting-ip': '1.1.1.1', 'x-forwarded-for': '6.6.6.6, 9.9.9.9' }), '1.1.1.1');
+  assert.equal(at({ 'x-forwarded-for': '6.6.6.6' }), '10.0.0.1');
+  assert.equal(at({ 'cf-connecting-ip': 'rác' }), '10.0.0.1');
+  assert.equal(at({ 'cf-connecting-ip': '6.6.6.6', 'x-forwarded-for': '2.2.2.2' }, true), '2.2.2.2'); // chế độ thường không tin nó
+  assert.equal(at({ 'cf-connecting-ip': '6.6.6.6' }, false), '10.0.0.1');
+});

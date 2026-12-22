@@ -76,8 +76,10 @@ export function addressKey(ip) {
 }
 
 // Mặc định bỏ qua X-Forwarded-For vì ai cũng tự ghi được. trustProxy: có đúng một proxy của ta đứng trước,
-// nên chỉ mục cuối cùng (do proxy đó ghi) là đáng tin.
+// nên chỉ mục cuối cùng (do proxy đó ghi) là đáng tin. trustProxy 'cloudflare': mọi request đi qua Cloudflare,
+// nơi luôn ghi đè CF-Connecting-IP; mục cuối của X-Forwarded-For lúc đó là địa chỉ của một proxy phía sau.
 export function clientAddress(req, trustProxy) {
-  const last = trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim();
+  const last = trustProxy === 'cloudflare' ? req.headers['cf-connecting-ip']
+    : trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim();
   return addressKey(last && isIP(last) ? last : req.socket.remoteAddress ?? '');
 }

@@ -83,7 +83,7 @@ docker start guess-what
 
 ### Render
 
-`render.yaml` có sẵn cấu hình: mở https://render.com/deploy?repo=https://github.com/Heizdoobert/Art_game và đăng nhập. Địa chỉ công khai được tự nhận. Gói miễn phí ngủ khi không ai chơi (lần vào sau phải chờ khởi động) và không có ổ đĩa bền, nên tranh đã lưu và link tranh mất mỗi lần ngủ.
+`render.yaml` có sẵn cấu hình: mở https://render.com/deploy?repo=https://github.com/Heizdoobert/Art_game và đăng nhập. Địa chỉ công khai và địa chỉ người chơi được tự nhận, không cần đặt biến nào. Gói miễn phí ngủ khi không ai chơi (lần vào sau phải chờ khởi động) và không có ổ đĩa bền, nên tranh đã lưu và link tranh mất mỗi lần ngủ.
 
 ## Bản chơi một mình trên GitHub Pages
 
