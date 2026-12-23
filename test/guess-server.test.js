@@ -251,9 +251,15 @@ test('người nhận chậm bị ngắt, người khác vẫn nhận đủ; b�
 
 test('không từ, câu đoán, nét hay điểm nào vào DB hoặc log; chỉ có việc chặn; khởi động lại thì về trang đầu', async (t) => {
   const { root, remove } = makeRoot();
-  t.after(remove);
+  // Hai server dùng chung thư mục: đóng cả hai rồi mới xóa (Windows không xóa được file đang mở).
+  let w, again;
+  t.after(async () => {
+    await w?.app.close();
+    await again?.app.close();
+    remove();
+  });
   const files = { root, remove() {} };
-  const w = await boot(t, { files });
+  w = await boot(t, { files });
   const { list } = await w.room(3, 'Tenrieng');
   assert.ok(state(list[1]).players.some((p) => p.name === 'Tenrieng'));
   const secret = 'cauđoanbimat';
@@ -281,7 +287,7 @@ test('không từ, câu đoán, nét hay điểm nào vào DB hoặc log; chỉ 
   raw.close();
   w.check();
 
-  const again = await boot(t, { files });
+  again = await boot(t, { files });
   const [a2, b2] = await Promise.all([a, b].map(({ cookie, mark }) => again.enter({ cookie, mark })));
   assert.deepEqual([a2, b2].map((c) => c.last('welcome').state), ['idle', 'idle']);
   [a2, b2].forEach((c) => c.send('queue.join', { mode: 'guess' }));

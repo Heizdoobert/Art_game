@@ -14,9 +14,13 @@ const id = (n) => `round${n}`.padEnd(22, '_');
 const ops = (mark) => [0, 1, 2].map((k) => ({ c: 1, w: 1, p: Array.from({ length: 40 }, (_, i) => (i % 2 ? mark : 100 + k)) }));
 const needle = (mark) => `${mark},100,${mark}`;
 
-function tmp(t) {
+// Windows không xóa được file DB đang mở, mà t.after chạy theo thứ tự đăng ký: phải đóng và xóa trong cùng một hook.
+function tmp(t, stores = []) {
   const dir = mkdtempSync(join(tmpdir(), 'store-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => {
+    stores.forEach((s) => s.close());
+    rmSync(dir, { recursive: true, force: true });
+  });
   return dir;
 }
 function mem(t, opts) {
@@ -282,13 +286,14 @@ test('cleanup: mốc 90 ngày cho báo cáo, 180 ngày cho người chơi', (t) 
 });
 
 test('nét đã xóa không còn trong file, kể cả DB từng để WAL', (t) => {
-  const dir = tmp(t);
+  const stores = [];
+  const dir = tmp(t, stores);
   const path = join(dir, 'b.sqlite');
   const raw = new DatabaseSync(path);
   raw.exec('PRAGMA journal_mode = WAL');
   raw.close();
   const s = openStore(path);
-  t.after(() => s.close());
+  stores.push(s);
   // Nhiều mảnh cỡ khác nhau để B-tree phải tách/gộp trang và dùng trang tràn.
   const players = Array.from({ length: 80 }, () => player(s));
   const sizes = (mark, n) => Array.from({ length: n }, () => ops(mark)[0]);

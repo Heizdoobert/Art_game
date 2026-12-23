@@ -284,7 +284,12 @@ test('sau proxy: đếm request theo địa chỉ thật, không khóa cả prox
   const gone = await open(t, w.app.port, 'GET /app.js HTTP/1.1\r\nHost: a\r\nX-Forwarded-For: 4.4.4.4\r\n\r\n'.repeat(100));
   gone.socket.pause(); // response đầu kẹt trên đường, các response sau phải xếp hàng
   await sleep(200);
+  // Windows loopback nhận trọn vài response đầu vào bộ đệm hệ điều hành dù bên kia không đọc (đo được 2, kể cả 64 MB),
+  // nên các chỗ đó đã trả. Lấp lại bằng 2 request dở: 429 vẫn đòi response xếp hàng của `gone` giữ ít nhất 3 chỗ.
+  const refill = [await open(t, w.app.port, slow('4.4.4.4')), await open(t, w.app.port, slow('4.4.4.4'))];
+  await sleep(50);
   assert.equal(await from('4.4.4.4'), 429);
+  refill.forEach((c) => c.socket.destroy());
   gone.socket.destroy();
   await sleep(200);
   assert.deepEqual([await from('3.3.3.3'), await from('4.4.4.4')], [200, 200]);
@@ -557,9 +562,14 @@ test('tắt sạch: socket nhận 1001, cổng được trả, tranh vẫn còn 
 
 test('chạy như npm start: in địa chỉ, SIGTERM thì thoát 0; cổng bận thì báo rõ', async (t) => {
   const w = await boot(t);
+  // Windows không có tín hiệu: child.kill('SIGTERM') giết thẳng tiến trình. Ở đó con nhận message qua IPC
+  // rồi tự phát 'SIGTERM', nên vẫn chạy đúng đoạn tắt server trong server/index.js.
+  const windows = process.platform === 'win32';
+  const relay = "data:text/javascript,process.once('message',()=>{process.disconnect();process.emit('SIGTERM')});process.channel.unref()";
   const run = (env) => {
-    const child = spawn(process.execPath, [join(import.meta.dirname, '../server/index.js')], {
+    const child = spawn(process.execPath, [...(windows ? ['--import', relay] : []), join(import.meta.dirname, '../server/index.js')], {
       env: { ...process.env, DB_PATH: join(w.root, 'run.sqlite'), ...env },
+      stdio: ['pipe', 'pipe', 'pipe', ...(windows ? ['ipc'] : [])],
     });
     t.after(() => child.kill('SIGKILL'));
     const out = { text: '' };
@@ -575,8 +585,10 @@ test('chạy như npm start: in địa chỉ, SIGTERM thì thoát 0; cổng bậ
     assert.equal(ok.child.exitCode, null, ok.out.text);
     await sleep(20);
   }
-  ok.child.kill('SIGTERM');
-  assert.deepEqual(await once(ok.child, 'exit'), [0, null]);
+  const exit = once(ok.child, 'exit');
+  if (windows) ok.child.send('SIGTERM');
+  else ok.child.kill('SIGTERM');
+  assert.deepEqual(await exit, [0, null]);
 });
 
 test('sau Cloudflare: đếm theo CF-Connecting-IP, bỏ qua X-Forwarded-For', () => {

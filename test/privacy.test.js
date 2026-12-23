@@ -18,17 +18,23 @@ const HALF = 810_000_000;
 
 function setup(t) {
   const { root, remove } = makeRoot();
-  t.after(remove);
+  // Đóng server và DB rồi mới xóa thư mục, trong cùng một hook: Windows không xóa được file đang mở,
+  // và hook xóa mà ném lỗi thì các hook sau không chạy, server còn nghe nên tiến trình test treo.
+  const closers = [];
+  t.after(async () => {
+    for (const close of closers) await close();
+    remove();
+  });
   writeFileSync(join(root, 'data/seed-halves.json'), '[]'); // kho chỉ có nửa do người chơi đồng ý
   const db = join(root, 'data/game.sqlite');
   openStore(db).close();
   const raw = new DatabaseSync(db);
   raw.exec(`INSERT INTO sqlite_sequence (name, seq) VALUES ('players', ${PLAYER}), ('saved_halves', ${HALF})`);
   raw.close();
-  return { root, db };
+  return { root, db, closers };
 }
 
-async function boot(t, { root }, { limits, later = 0 } = {}) {
+async function boot(t, { root, closers }, { limits, later = 0 } = {}) {
   const start = Date.now();
   const clock = {
     now: () => start + later + Math.floor((Date.now() - start) * SPEED),
@@ -37,7 +43,7 @@ async function boot(t, { root }, { limits, later = 0 } = {}) {
   };
   const errors = [];
   const app = await startServer({ port: 0, root, clock, limits: { ...OPEN_LIMITS, ...limits }, log: (e) => errors.push(e) });
-  t.after(() => app.close());
+  closers.push(() => app.close());
   const base = `http://127.0.0.1:${app.port}`;
   const bodies = []; // mọi thứ HTTP đã trả: status, header, body
   return {
@@ -128,7 +134,7 @@ test('không message, response hay log nào chứa id, token hoặc hash; trư�
   assert.equal(w.errors.length, 1);
   // Phép thử có nghĩa: id trong DB đúng là loại số đang tìm.
   const db = new DatabaseSync(s.db, { readOnly: true });
-  t.after(() => db.close());
+  s.closers.push(() => db.close());
   assert.match(String(db.prepare('SELECT max(id) AS id FROM players').get().id), /^7300000\d\d$/);
   assert.match(String(db.prepare('SELECT max(id) AS id FROM saved_halves').get().id), /^8100000\d\d$/);
 });
