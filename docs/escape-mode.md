@@ -1,8 +1,8 @@
 # Chế độ Thoát nạn: hợp đồng chung
 
-Tên trong game: "Thoát nạn" / "Close Call" (tạm). Một chuỗi thử thách vài giây, mỗi thử thách một câu lệnh; hỏng thì có tai nạn buồn cười vô hại và mất một mạng. Hai chế độ cũ (`puzzle`, `guess`) giữ nguyên. Bản thiết kế ngày 2026-12-23, chưa làm. Các con số là ước đoán đầu, chỉnh sau khi chơi thử.
+Tên trong game: "Thoát nạn" / "Close Call" (tạm). Một chuỗi thử thách vài giây, mỗi thử thách một câu lệnh; hỏng thì có tai nạn buồn cười vô hại và mất một mạng. Hai chế độ cũ (`puzzle`, `guess`) giữ nguyên. Bản thiết kế ngày 2026-12-23, đã làm. Các con số là ước đoán đầu, chỉnh sau khi chơi thử.
 
-Hai người làm song song: người A làm `shared/` và `server/`, người B làm `web/`. Xem "Chia việc".
+Lúc làm, hai người làm song song: người A làm `shared/` và `server/`, người B làm `web/`. Xem "Chia việc".
 
 ## Luật
 
@@ -424,6 +424,18 @@ Dùng lại `playGuess`, `invite`, `searchingGuess`, `needTwo`, `lobbyCount`, `l
 | `pigeons` | Đuổi bồ câu! / Shoo the pigeons! | Chạm hoặc quẹt vào chim. / Tap or swipe the birds. | Phím Enter / Enter key | Ít ra chúng trả tiền. / At least they paid. |
 
 Ký hiệu trong bảng là khóa đầy đủ, ví dụ `cmd.bridge`. `mất mạng (kết nối)` ghi rõ vì "mạng" ở chế độ này còn là lượt sống.
+
+## 30 màn khó (chơi một mình)
+
+Nút "30 màn khó" ở trang đầu (chỉ khi chọn Thoát nạn) mở màn chọn màn. Bảng màn cố định ở `shared/levels.js`; chạy trong trình duyệt, không cần server, không đổi luật phòng.
+
+- Mỗi màn là một chuỗi 3-8 thử thách với `seed`, `limit` và `hard` định sẵn. Hỏng thì đi tiếp bước sau, không chơi lại; quá `spare` lần thì thua màn. Hết chuỗi là qua màn. Không dùng mạng, `turnAt` hay `limitAt`.
+- Càng lên cao: `hard` từ 1 đến 3, `limit` từ 5400 xuống 3000 ms, `spare` từ 2 xuống 0.
+- Màn n mở khi đã qua màn n-1. `localStorage['escape-levels']` lưu số màn cao nhất đã qua. Không ghi vào `escape-best`.
+- `begin(challenge, seed, limit, hard)`: không truyền `hard` thì như luật ở trên. Truyền `hard` 1-3 thì dùng bản khó của từng thử thách (phần `HARD` trong `shared/escape.js`): đích nhỏ hoặc nhiều hơn, một số thử thách đổi luật, và có câu cách chơi riêng `lvHow.*`.
+- Ô che (`umbrella`): được vẽ hay bấm sai hướng 1, 1, 0 lần ở `hard` 1, 2, 3, quá số đó là thua bước. Nét quét lệch quá 65 độ so với hướng thiên thạch cũng tính là sai.
+- Bồ câu (`pigeons`): bằng con trỏ chỉ cú chạm mới đuổi được chim, quẹt không tính; bàn phím vẫn dùng mũi tên và `ok`.
+- Khi chơi theo màn, phím mũi tên tự lặp do giữ phím bị bỏ qua.
 
 ## Chia việc
 

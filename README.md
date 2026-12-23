@@ -1,6 +1,6 @@
 # Guess What
 
-**English:** Guess What is a web drawing party game for 2–4 people. Everyone draws one piece of the same picture in 40 seconds without seeing the others, then the pieces are joined. It needs a Node 24 server (one dependency, `ws`; SQLite via `node:sqlite`), so online play needs a server. A second mode, draw & guess (2–4 strangers or 2–8 friends), has one player draw while the others guess the word. A third mode, Close Call (2–4 players, or solo in the browser without a server), is a chain of challenges a few seconds long where a failure costs one of three lives. A single-player build runs on GitHub Pages.
+**English:** Guess What is a web drawing party game for 2–4 people. Everyone draws one piece of the same picture in 40 seconds without seeing the others, then the pieces are joined. It needs a Node 24 server (one dependency, `ws`; SQLite via `node:sqlite`), so online play needs a server. A second mode, draw & guess (2–4 strangers or 2–8 friends), has one player draw while the others guess the word. A third mode, Close Call (2–4 players, or solo in the browser without a server), is a chain of challenges a few seconds long where a failure costs one of three lives. A single-player build runs on GitHub Pages. Close Call also has a solo campaign of 30 hard levels, and there are three local games (Courtyard, tic-tac-toe, caro) that run entirely in the browser.
 
 ## Trò chơi
 
@@ -30,6 +30,16 @@ Có ba chế độ, mỗi chế độ ghép người riêng.
 - 2–4 người lạ, hoặc phòng riêng 2–4 người: cả phòng chơi cùng một thử thách, cùng lúc. Trận hết khi còn tối đa 1 người chưa bị loại, hoặc sau 60 lượt. Ai trụ lâu hơn đứng trên, trụ bằng nhau thì hơn điểm đứng trên. Cả phòng chung khung chat và cảm xúc nhanh, phòng riêng đặt được biệt danh.
 - Chơi một mình đến khi hết mạng cũng được: phần web chạy luôn trong trình duyệt, không cần server.
 - Cứ 4 lượt, giờ ngắn đi 10%: từ 6 giây xuống không dưới 3 giây. Thắng được 100–150 điểm, càng nhanh càng nhiều; thắng liền 10 lần được thêm 1 mạng, tối đa 3.
+- **30 màn khó** (nút trong chế độ Thoát nạn, chơi một mình): mỗi màn là một chuỗi thử thách bản khó, được hỏng tối đa 0–2 lần; qua màn này mới mở màn sau. Tiến độ lưu trên máy, không tính vào kỷ lục điểm.
+
+**Trò chơi tại máy**
+
+Nút "Trò chơi khác" trên thanh đầu của trang chủ mở màn liệt kê ba trò. Cả ba chạy trong trình duyệt, không cần server, có cả trên GitHub Pages.
+
+- **Lát Sân** (Courtyard): sân 9x9, tay 3 mảng gạch, không xoay. Đầy hàng hoặc cột thì dọn; hết chỗ đặt thì hết ván. Điểm cao nhất lưu trên máy.
+- **XO**: 3x3, đủ 3 thì thắng.
+- **Caro**: 15x15, chuỗi từ 5 quân trở lên là thắng, trừ khi cả hai đầu đều là quân đối phương. Mép sân không tính là chặn.
+- XO và caro: đấu máy, hoặc 2 người trên một máy.
 
 **Chung**
 
@@ -115,7 +125,7 @@ docker start guess-what
 
 ## Bản chơi một mình trên GitHub Pages
 
-Pages chỉ phục vụ file tĩnh, nên bản ở đó chạy luật chơi ngay trong trình duyệt: một người vẽ một nửa, nửa kia là hình mẫu. Không có ghép người lạ, phòng riêng, link chia sẻ hay kho tranh; những thứ đó cần server.
+Pages chỉ phục vụ file tĩnh, nên bản ở đó chạy luật chơi ngay trong trình duyệt: một người vẽ một nửa, nửa kia là hình mẫu. Không có ghép người lạ, phòng riêng, link chia sẻ hay kho tranh; những thứ đó cần server. Thoát nạn chơi một mình, 30 màn khó và ba trò chơi tại máy cũng chạy trên bản này.
 
 ```sh
 node scripts/build-pages.js dist
@@ -148,7 +158,7 @@ docker cp guess-what:/data/tranh.svg .
 
 ## Dữ liệu được lưu
 
-Không có tài khoản, không hỏi tên hay email. Trình duyệt giữ một cookie ngẫu nhiên (`HttpOnly`, hạn 180 ngày, gia hạn khi quay lại); database chỉ lưu mã băm của nó. Ngôn ngữ đã chọn nhớ trong trình duyệt.
+Không có tài khoản, không hỏi tên hay email. Trình duyệt giữ một cookie ngẫu nhiên (`HttpOnly`, hạn 180 ngày, gia hạn khi quay lại); database chỉ lưu mã băm của nó. Ngôn ngữ đã chọn, kỷ lục Thoát nạn, số màn đã qua và điểm cao nhất của Lát Sân nhớ trong trình duyệt.
 
 | Dữ liệu | Giữ bao lâu |
 |---|---|
