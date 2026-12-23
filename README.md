@@ -1,10 +1,10 @@
 # Guess What
 
-**English:** Guess What is a web drawing party game for 2–4 people. Everyone draws one piece of the same picture in 40 seconds without seeing the others, then the pieces are joined. It needs a Node 24 server (one dependency, `ws`; SQLite via `node:sqlite`), so online play needs a server. A second mode, draw & guess (2–4 strangers or 2–8 friends), has one player draw while the others guess the word. A single-player build runs on GitHub Pages.
+**English:** Guess What is a web drawing party game for 2–4 people. Everyone draws one piece of the same picture in 40 seconds without seeing the others, then the pieces are joined. It needs a Node 24 server (one dependency, `ws`; SQLite via `node:sqlite`), so online play needs a server. A second mode, draw & guess (2–4 strangers or 2–8 friends), has one player draw while the others guess the word. A third mode, Close Call (2–4 players, or solo in the browser without a server), is a chain of challenges a few seconds long where a failure costs one of three lives. A single-player build runs on GitHub Pages.
 
 ## Trò chơi
 
-Có hai chế độ, mỗi chế độ ghép người riêng.
+Có ba chế độ, mỗi chế độ ghép người riêng.
 
 **Ghép tranh**
 
@@ -23,6 +23,13 @@ Có hai chế độ, mỗi chế độ ghép người riêng.
 - Trong lúc vẽ, người vẽ và người đã đoán đúng nói chuyện riêng với nhau; người chưa đoán ra chỉ thấy khi hết lượt.
 - Câu có liên kết, email hoặc dãy từ 8 chữ số trở lên bị từ chối.
 - Chặn được người cùng trận: hai bên không bị ghép với nhau nữa. Một mình thì chờ tiếp, chế độ này không có tranh lưu sẵn.
+
+**Thoát nạn**
+
+- Một chuỗi thử thách vài giây, mỗi thử thách một câu lệnh. Làm sai hoặc hết giờ thì gặp một tai nạn buồn cười vô hại và mất 1 trong 3 mạng; hết mạng thì bị loại.
+- 2–4 người lạ, hoặc phòng riêng 2–4 người: cả phòng chơi cùng một thử thách, cùng lúc. Trận hết khi còn tối đa 1 người chưa bị loại, hoặc sau 60 lượt. Ai trụ lâu hơn đứng trên, trụ bằng nhau thì hơn điểm đứng trên. Cả phòng chung khung chat và cảm xúc nhanh, phòng riêng đặt được biệt danh.
+- Chơi một mình đến khi hết mạng cũng được: phần web chạy luôn trong trình duyệt, không cần server.
+- Cứ 4 lượt, giờ ngắn đi 10%: từ 6 giây xuống không dưới 3 giây. Thắng được 100–150 điểm, càng nhanh càng nhiều; thắng liền 10 lần được thêm 1 mạng, tối đa 3.
 
 **Chung**
 
@@ -73,9 +80,10 @@ Máy khác mở `http://<địa chỉ IP của máy chạy server>:3000`. Phải
 npm test
 node scripts/load.js 200
 node scripts/load.js 200 guess
+node scripts/load.js 200 escape
 ```
 
-`load.js` tự chạy một server riêng với database tạm, cho 200 client giả chơi một vòng ghép tranh và in độ trễ. Thêm `guess` thì chơi trọn một trận Vẽ & đoán (khoảng một phút), `both` thì chia đôi cho hai chế độ. Đổi số để thử mức khác. Lệnh thoát với mã 1 nếu có lỗi.
+`load.js` tự chạy một server riêng với database tạm, cho 200 client giả chơi một vòng ghép tranh và in độ trễ. Thêm `guess` thì chơi trọn một trận Vẽ & đoán (khoảng một phút), `both` thì chia đôi cho Ghép tranh và Vẽ & đoán, `escape` thì chơi trọn một trận Thoát nạn (khoảng một phút). Đổi số để thử mức khác. Lệnh thoát với mã 1 nếu có lỗi.
 
 ## Docker
 
@@ -149,7 +157,7 @@ Không có tài khoản, không hỏi tên hay email. Trình duyệt giữ một
 | Nửa tranh đã lưu để ghép cho người chơi lẻ | Đến khi tác giả rút hoặc gỡ, hoặc người vận hành xóa |
 | Báo cáo (mảnh, lý do, thời điểm, người báo) | Hơn 90 ngày thì xóa. Tranh đang ẩn vẫn ẩn cho đến khi người vận hành xử lý |
 | Chặn người chơi (ai chặn ai) | Đến khi một trong hai người chơi bị xóa |
-| Chế độ Vẽ & đoán: từ, nét vẽ, câu đoán, trò chuyện, điểm | Chỉ trong RAM đến khi phòng đóng, không ghi xuống database hay log. Chế độ này chỉ lưu việc chặn |
+| Chế độ Vẽ & đoán và Thoát nạn: từ, nét vẽ, câu đoán, trò chuyện, điểm, mạng | Chỉ trong RAM đến khi phòng đóng, không ghi xuống database hay log. Hai chế độ này chỉ lưu việc chặn |
 | Địa chỉ IP | Chỉ trong RAM để giới hạn tần suất, không ghi xuống database hay log |
 
 Việc dọn dữ liệu cũ chạy lúc server khởi động và mỗi ngày một lần. Ai có link đều xem được tranh; không có trang liệt kê tranh. Ảnh người khác đã tải về thì không thu hồi được. Mất cookie thì không còn gỡ hay rút được.
