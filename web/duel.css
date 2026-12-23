@@ -1,0 +1,30 @@
+/* XO và caro. Chỉ dùng biến màu của theme. Nạp sau theme để thắng được lề .screen của theme. */
+.screen.screen-duel { gap: 6px; padding: 8px 6px; }
+.screen.screen-duel > .title { margin: 0; font-size: 24px; }
+.duel-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.screen-duel .duel-modes .btn { min-height: 44px; font-size: 1rem; background: var(--surface); color: var(--on-surface); }
+.screen-duel .duel-modes .btn[aria-pressed=true] { background: var(--accent); color: var(--on-accent); text-decoration: underline; text-underline-offset: 3px; }
+.duel-status { align-self: center; padding: 2px 12px; background: var(--surface); color: var(--on-surface); border-radius: var(--radius); font-weight: 700; text-align: center; }
+
+/* Sân vuông, lấy cạnh nhỏ hơn của chỗ còn lại nên màn thấp không phải cuộn. */
+.screen.screen-duel > .duel-fit { flex: 1 1 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+.duel-board { width: min(100cqw, 100cqh); aspect-ratio: 1; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--frame); }
+.duel-board[data-game=caro] { grid-template-rows: repeat(15, minmax(0, 1fr)); gap: 1px; padding: 2px; background: color-mix(in srgb, var(--on-surface) 45%, var(--surface)); }
+.duel-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: inherit; min-height: 0; }
+.duel-cell { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: var(--surface); color: var(--on-surface); box-shadow: none; touch-action: manipulation; }
+.duel-cell:focus-visible { z-index: 1; outline: 3px solid var(--focus); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--surface); }
+.duel-cell[aria-disabled=true] { cursor: default; }
+
+/* X là hai gạch chéo, O là vòng tròn: phân biệt bằng hình, không chỉ bằng màu. */
+.duel-cell[data-mark=X]::before, .duel-cell[data-mark=X]::after { content: ""; position: absolute; top: 45%; left: 12%; width: 76%; height: 10%; background: currentColor; transform: rotate(45deg); }
+.duel-cell[data-mark=X]::after { transform: rotate(-45deg); }
+.duel-cell[data-mark=O]::before { content: ""; position: absolute; inset: 16%; border: max(2px, .5vmin) solid currentColor; border-radius: 50%; }
+.duel-board[data-game=xo] .duel-cell[data-mark=O]::before { border-width: 9px; }
+.duel-cell[data-last] { background: color-mix(in srgb, var(--on-surface) 22%, var(--surface)); }
+.duel-cell[data-picked] { outline: 2px dashed var(--on-surface); outline-offset: -2px; }
+.duel-cell[data-picked]::before, .duel-cell[data-picked]::after { opacity: .5; }
+.duel-cell[data-win] { background: var(--on-surface); color: var(--surface); }
+
+.screen-duel .duel-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.screen-duel .duel-actions .btn { min-height: 48px; font-size: 1rem; }
+.screen-duel .duel-actions .btn.quiet { background: var(--surface); color: var(--on-surface); }

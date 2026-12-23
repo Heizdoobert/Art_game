@@ -2,6 +2,8 @@
 // (aria-label và title); tham số nằm trong data-i18n-params, giá trị '@pos...' được dịch tiếp.
 // Gợi ý trong ô nhập: data-i18n-placeholder.
 import { LANGS } from '../shared/config.js';
+import { BLOCKS_TEXT } from './blocks-text.js';
+import { DUEL_TEXT } from './duel-text.js';
 import { ESCAPE_TEXT } from './escape-text.js';
 
 export const STR = {
@@ -103,6 +105,7 @@ export const STR = {
     'error.bad_request': 'Yêu cầu không hợp lệ.', 'error.forbidden': 'Bạn không có quyền làm việc đó.',
     'error.not_found': 'Không tìm thấy tranh này.', 'error.network': 'Không kết nối được máy chủ. Hãy thử lại.',
     lost: 'Vòng chơi không còn nữa.', lastPicture: 'Xem bức tranh vừa rồi', useHere: 'Chơi ở tab này', reload: 'Tải lại',
+    arcadeOpen: 'Trò chơi khác', arcadeTitle: 'Trò chơi tại máy',
   },
   en: {
     lang: 'Language', loading: 'Connecting...',
@@ -202,9 +205,10 @@ export const STR = {
     'error.bad_request': 'That request was not valid.', 'error.forbidden': 'You are not allowed to do that.',
     'error.not_found': 'This picture was not found.', 'error.network': 'Cannot reach the server. Please try again.',
     lost: 'That round no longer exists.', lastPicture: 'See the last picture', useHere: 'Play in this tab', reload: 'Reload',
+    arcadeOpen: 'More games', arcadeTitle: 'Games on this device',
   },
 };
-for (const id of LANGS) Object.assign(STR[id], ESCAPE_TEXT[id]);
+for (const id of LANGS) Object.assign(STR[id], ESCAPE_TEXT[id], BLOCKS_TEXT[id], DUEL_TEXT[id]);
 
 const stored = () => { try { return localStorage.getItem('lang'); } catch { return null; } };
 

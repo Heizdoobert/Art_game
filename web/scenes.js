@@ -655,13 +655,14 @@ const drawn = {
     line(ctx, 'M-20 150H1020', '#E3C98F', 12);
     for (let x = 60; x < 1000; x += 125) line(ctx, `M${x} 0V140`, '#EBD9A8', 6);
 
-    const target = s.items.findIndex((o) => o.shark);
+    // Bản khó có nhiều cá mập: con vẽ kết quả là con chưa bị bắt (nếu thua).
+    const target = s.items.findIndex((o) => o.shark && !(v.fail && o.caught));
     const spot = (o, i) => [o.x, o.y + (v.still ? 0 : 15 * Math.sin(v.beat * 2.4 + i * 1.9))];
     s.items.forEach((o, i) => {
       if (i === target && v.done) return;
       const [x, y] = spot(o, i);
       place(ctx, [x, y, 1, 1, i], () => { if (!o.shark) floatRing(ctx, o.look); });
-      if (o.shark) place(ctx, [x, y], () => shark(ctx, o.look, 'sly'));
+      if (o.shark) place(ctx, [x, y], () => shark(ctx, o.look, o.caught ? 'caught' : 'sly'));
     });
 
     const has = !v.fail || a < 480; // kem còn trên tay
@@ -676,7 +677,7 @@ const drawn = {
       const [x, y] = spot(o, target);
       if (v.win) {
         const k = soft(seg(a, 0, 350));
-        if (s.path.length) {
+        if (s.path.length && !s.close) {
           // Nét khoanh siết lại thành dây quanh cá.
           const pts = s.path.map((p, i) => {
             const j = i - (i % 2);
@@ -976,10 +977,12 @@ const drawn = {
     });
 
     if (!v.done) {
-      const [x, y] = s.sponge ?? (v.keys ? [300, 400] : [800, 880]);
+      const [x, y] = s.sponge ?? (v.keys ? [300, s.r ? 300 : 400] : [800, 880]); // bản khó bắt đầu ở hàng trên cùng
       const wag = v.still || s.sponge ? 0 : 16 * Math.sin(v.beat * 8);
       if (!s.sponge && !v.keys) cord(ctx, 'M690 856l-26 24l26 24M916 856l26 24l-26 24', YELLOW, 12, 7);
-      if (v.keys) chosen(ctx, x, y, 150);
+      // Bằng phím, bản khó chỉ lau một hàng ba ô: khung vẽ đúng hàng đó.
+      if (v.keys && s.r) cord(ctx, box(x - 150, y - 50, 300, 100, 20), YELLOW, 14);
+      else if (v.keys) chosen(ctx, x, y, 150);
       place(ctx, [x + wag, y], () => {
         ink(ctx, box(-86, -58, 172, 116, 30), YELLOW, 13);
         ink(ctx, 'M-80 14H80V28Q80 52 56 52H-56Q-80 52 -80 28Z', GREEN, 0);
@@ -1009,9 +1012,10 @@ const drawn = {
     });
 
     // Vị trí ong: bay tới, dạo trên mũi, rồi tùy kết quả.
-    const land = seg(v.u, 0, 0.35);
-    const stroll = v.still ? 0 : 0.55 * Math.sin(seg(v.u, 0.35, 0.8) * TAU * 1.25);
-    const angle = v.u < 0.35 ? 0 : stroll;
+    const [down, up] = [s.land ?? 0.35, s.leave ?? 0.8]; // bản khó đổi mốc đáp và bay đi
+    const land = seg(v.u, 0, down);
+    const stroll = v.still ? 0 : 0.55 * Math.sin(seg(v.u, down, up) * TAU * 1.25);
+    const angle = v.u < down ? 0 : stroll;
     const on = [x + 138 * Math.sin(angle), y - 138 * Math.cos(angle)];
     const start = [x + side * 430, y - 330];
     let [bx, by] = [mix(start[0], on[0], land), mix(start[1], on[1], land) - (v.still ? 0 : 34 * Math.sin(land * 15) * (1 - land))];
@@ -1061,7 +1065,8 @@ const drawn = {
       }
       cord(ctx, ring, YELLOW, 16);
     }
-    place(ctx, [x, y, held ? 1.05 : swell, held ? 0.94 : swell], () => {
+    const nose = (s.r ?? 110) / 110; // bản khó: mũi nhỏ đúng bằng vùng nhận
+    place(ctx, [x, y, (held ? 1.05 : swell) * nose, (held ? 0.94 : swell) * nose], () => {
       ink(ctx, oval(0, 0, 110), v.fail && a > 300 ? '#E8503A' : PINK, 14);
       ink(ctx, oval(-40, -46, 26, 17, -0.6), PAPER, 0);
     });
@@ -1109,7 +1114,7 @@ const drawn = {
 
   pigeons(ctx, s, v) {
     const { a } = v;
-    const flight = Math.round(v.limit * 0.4); // như FLIGHT trong shared/escape.js
+    const flight = s.flight ?? Math.round(v.limit * 0.4); // như FLIGHT trong shared/escape.js
     ground(ctx, GRASS);
     for (const [x, y] of [[120, 130], [420, 90], [860, 330], [90, 420], [640, 250], [930, 80]]) line(ctx, `M${x} ${y}l-10 -24M${x + 14} ${y}v-30M${x + 28} ${y}l12 -22`, '#7DBB62', 8);
     place(ctx, [500, 760, 1, 1, 0.06], () => {
@@ -1144,7 +1149,7 @@ const drawn = {
     }
     if (!v.fail) loaf(ctx, ...bread, v.win ? 1 + 0.1 * arc(seg(a, 200, 500)) : 1);
 
-    const slots = [[-165, -36], [165, -36], [-55, -88], [55, -88]];
+    const slots = [[-165, -36], [165, -36], [-55, -88], [55, -88], [-110, 6], [110, 6]];
     s.birds.forEach((b, i) => {
       if (v.now < b.from && !v.fail) return;
       const f = clamp(((b.gone ?? v.now) - b.from) / flight);

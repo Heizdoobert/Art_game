@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { CHALLENGES, begin, feed, limitAt, newPlayer, random, ranked, settle, turnAt } from '../shared/escape.js';
 import { ESCAPE_MAX_TURNS } from '../shared/config.js';
 
@@ -396,4 +397,17 @@ test('pigeons: đến nơi thì dính, kể cả khi bị chạm đúng lúc đ�
   assert.equal(bird.gone, null);
   feed(swipe, move(900, x - px, y - py));
   assert.equal(bird.gone, 900);
+});
+
+// Vàng: kết quả {done, at} của bản mặc định phải giống hệt trước khi thêm bản khó.
+test('mặc định: kết quả thao tác giống hệt trước khi thêm bản khó', () => {
+  const hash = createHash('sha256');
+  for (const id of IDS) {
+    for (const limit of LIMITS) {
+      for (const seed of SEEDS.slice(0, 100)) {
+        for (const script of [POINTER[id], KEYS[id], () => []]) hash.update(JSON.stringify(outcome(go(id, script, { seed, limit }))));
+      }
+    }
+  }
+  assert.equal(hash.digest('hex'), 'a8363657ffc57f462aa7553d18a48ca79c1b16b70f0899ea534e6304bd1a06fa');
 });

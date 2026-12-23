@@ -38,7 +38,7 @@ html[data-theme=b] {
 /* home */
 [data-theme=b] .screen-home { container-type: size; padding-top: 0; }
 [data-theme=b] .screen > .game-name { text-align: left; padding: 0 4px; font-size: var(--size-brand-home); line-height: 1.2; }
-[data-theme=b] .screen-home .hero { flex: none; margin: auto; width: min(100% - 40px, 34cqh); aspect-ratio: 1; grid-template: 1fr 1fr / 1fr 1fr; gap: 0; border: 8px solid var(--frame); background: var(--frame); }
+[data-theme=b] .screen-home .hero { flex: none; margin: auto; width: min(100% - 40px, 30cqh); aspect-ratio: 1; grid-template: 1fr 1fr / 1fr 1fr; gap: 0; border: 8px solid var(--frame); background: var(--frame); }
 [data-theme=b] .hero .tile { display: grid; place-items: center; min-width: 0; min-height: 0; border: 0; background: url(/assets/b/billboard.svg) 0 0 / 200% 200%; }
 [data-theme=b] .hero .tile[data-seat="1"] { background-position: 100% 0; }
 [data-theme=b] .hero .tile[data-seat="2"] { background-position: 0 100%; }

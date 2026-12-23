@@ -33,13 +33,14 @@ test('mọi mã của giao thức đều có chữ', () => {
     ...REPORT_REASONS.map((r) => `reason.${r}`),
     ...COLORS.slice(1).map((_, i) => `color.${i + 1}`),
     ...Object.entries(LAYOUTS).flatMap(([n, l]) => l.pieces.map((_, i) => `pos.${n}.${i}`)),
+    'blkName', 'blkWhy', ...['xo', 'caro'].flatMap((g) => [`duelName.${g}`, `duelWhy.${g}`]), // docs/local-games.md
   ];
   for (const key of keys) assert.ok(STR.vi[key], key);
 });
 
 test('khóa dùng trong HTML và JS đều tồn tại', () => {
   const used = [...read('index.html').matchAll(/data-i18n(?:-label|-placeholder)?="([^"]+)"/g)].map((m) => m[1]);
-  for (const file of ['app.js', 'guess.js', 'chat.js', 'picture.js', 'reveal.js', 'escape.js', 'people.js', 'scenes.js']) {
+  for (const file of ['app.js', 'guess.js', 'chat.js', 'picture.js', 'reveal.js', 'escape.js', 'people.js', 'scenes.js', 'blocks.js', 'duel.js']) {
     used.push(...[...read(file).matchAll(/(?:\bt|notify|goHome|showMessage)\('([\w.]+)'/g)].map((m) => m[1]));
     used.push(...[...read(file).matchAll(/say\([^'\n]*'([a-zA-Z][\w.]*)'(?=[,)])/g)].map((m) => m[1]));
   }
@@ -50,12 +51,12 @@ test('HTML không có script hay style inline (CSP)', () => {
   const html = read('index.html');
   assert.doesNotMatch(html, /\sstyle=|<style|\son\w+=|https?:\/\//);
   assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)/);
-  for (const file of ['app.js', 'guess.js', 'chat.js', 'picture.js', 'reveal.js', 'i18n.js', 'escape.js', 'people.js', 'scenes.js', 'escape-text.js']) assert.doesNotMatch(read(file), /innerHTML|insertAdjacentHTML/);
+  for (const file of ['app.js', 'guess.js', 'chat.js', 'picture.js', 'reveal.js', 'i18n.js', 'escape.js', 'people.js', 'scenes.js', 'escape-text.js', 'blocks.js', 'duel.js', 'blocks-text.js', 'duel-text.js']) assert.doesNotMatch(read(file), /innerHTML|insertAdjacentHTML/);
 });
 
 test('tên game một chỗ, tên theme không lộ ra người chơi', () => {
   assert.ok(read('index.html').includes(`<title>${GAME_NAME}</title>`));
-  for (const file of ['index.html', 'app.js', 'guess.js', 'chat.js', 'picture.js', 'i18n.js', 'escape.js', 'people.js', 'scenes.js', 'escape-text.js']) assert.doesNotMatch(read(file), /THEMES|Blinds Up|Paste Crew|Clack/);
+  for (const file of ['index.html', 'app.js', 'guess.js', 'chat.js', 'picture.js', 'i18n.js', 'escape.js', 'people.js', 'scenes.js', 'escape-text.js', 'blocks.js', 'duel.js', 'blocks-text.js', 'duel-text.js']) assert.doesNotMatch(read(file), /THEMES|Blinds Up|Paste Crew|Clack/);
 });
 
 test('ngôn ngữ mặc định và chữ lồng nhau', () => {

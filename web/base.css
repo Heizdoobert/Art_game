@@ -57,7 +57,9 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .note { background: var(--surface); color: var(--on-surface); padding: 10px 12px; border: 2px solid var(--frame); border-radius: var(--radius); }
 .tag { align-self: center; display: inline-block; padding: 2px 10px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: .875rem; border-radius: var(--radius); }
 
-body[data-screen=home] .topbar .brand { visibility: hidden; }
+/* Trang đầu: tên game đã to ở giữa, chỗ của nó trên thanh đầu là nút sang trò tại máy. */
+body[data-screen=home] .topbar .brand, body:not([data-screen=home]) #arcade-open { display: none; }
+#arcade-open { min-width: 0; min-height: 44px; padding: 0 12px; background: var(--surface); color: var(--on-surface); border: 2px solid var(--on-surface); border-radius: var(--radius); font-size: 14px; font-weight: 700; line-height: 1.2; }
 .game-name { font-size: var(--size-brand-home, 40px); }
 .lead { font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1.35rem; line-height: 1.4; }
 .screen-home .hero { flex: 1 0 120px; display: grid; grid-template-columns: repeat(2, 64px); grid-auto-rows: 64px; gap: 4px; place-content: center; }
@@ -72,6 +74,17 @@ body[data-screen=home] .topbar .brand { visibility: hidden; }
 .copy-row { display: flex; gap: 8px; align-items: flex-end; }
 .copy-row label { flex: 1; min-width: 0; }
 .count { font-size: 2rem; font-weight: 700; text-align: center; }
+
+/* Chơi một mình và 30 màn nằm chung một hàng để không cao thêm. */
+.home-more { display: flex; gap: 8px; }
+.home-more:not(:has(> :not([hidden]))) { display: none; }
+.app .home-more .btn { flex: 1; min-width: 0; min-height: 44px; padding-inline: 8px; font-size: 14px; }
+/* Màn chơi tại máy không cần server, nên không chiếm chỗ cho dải mất mạng. */
+body:is([data-screen=arcade], [data-screen=blocks], [data-screen=duel], [data-screen=elevels]) .net { display: none; }
+.games { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.app .games .btn { width: 100%; flex-direction: column; display: flex; align-items: center; gap: 2px; padding-block: 10px; }
+.games b { font-size: var(--size-button); }
+.games span { font-size: .875rem; font-weight: 500; }
 
 /* Chọn chế độ: hai thẻ radio, thẻ đang chọn đảo màu và có dấu tick. */
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

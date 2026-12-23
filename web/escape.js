@@ -1,6 +1,7 @@
 // Chế độ Thoát nạn (docs/escape-mode.md): trang đầu, màn chơi, xếp hạng, và vòng chơi một mình không cần server.
 import { ESCAPE_LIVES, ESCAPE_READY_MS, ESCAPE_RESULT_MS } from '../shared/config.js';
 import { begin, feed, limitAt, newPlayer, ranked, settle, turnAt } from '../shared/escape.js';
+import { LEVELS, judge } from '../shared/levels.js';
 import { say, t } from './i18n.js';
 import { SCENES, drawHero } from './scenes.js';
 
@@ -9,6 +10,8 @@ const make = (tag, props = {}) => Object.assign(document.createElement(tag), pro
 const FRIENDS = [0, 500, 1200, 2500, 4500, 7000]; // điểm cao nhất cần có để gặp từng nhân vật
 const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', ' ': 'ok', Enter: 'ok' };
 const BEST = 'escape-best';
+const CLEARED = 'escape-levels'; // số màn cao nhất đã qua
+const HARD_HOW = ['umbrella', 'shark', 'boat', 'wire', 'window', 'pigeons']; // bản khó đổi luật, cần câu lệnh riêng
 const met = (score) => FRIENDS.findLastIndex((from) => score >= from);
 
 // Vẽ lại toàn bộ khung theo đơn vị riêng w x h, đúng mật độ điểm ảnh.
@@ -36,7 +39,7 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
   const mouse = matchMedia('(pointer: fine)');
 
   let state = null; // `escape.state` mới nhất; chơi một mình thì tự tạo, `round` là null
-  let run = null; // chơi một mình: { seed, turn, me, timer, waiting }
+  let run = null; // chơi một mình: { seed, turn, me, timer, waiting }, theo màn thì thêm { level, results }
   let play = null; // ván dở của lượt này, từ begin()
   let base = 0; // performance.now() lúc startsAt
   let stopped = null; // hết lượt mà ván chơi ké còn dở: đứng hình ở mốc này
@@ -53,6 +56,10 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
   let best = 0;
   try { best = Math.max(0, Math.floor(Number(localStorage.getItem(BEST)))) || 0; } catch { /* chế độ riêng tư */ }
 
+  let cleared = 0;
+  try { cleared = Math.min(LEVELS.length, Math.max(0, Math.floor(Number(localStorage.getItem(CLEARED))))) || 0; } catch { /* chế độ riêng tư */ }
+
+  const how = (id) => t(play?.hard && HARD_HOW.includes(id) ? `lvHow.${id}` : `how.${id}`);
   const me = () => state.players.find((p) => p.seat === state.seat);
   const alive = () => me().out === null;
   const clock = () => performance.now() - base;
@@ -77,6 +84,8 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     $('.screen-home').toggleAttribute('data-escape', on);
     $('.screen-home .hero').hidden = on;
     cast.hidden = $('#e-best').hidden = !on;
+    const campaign = $('#e-campaign');
+    if (campaign) campaign.hidden = !on;
     const next = met(best) + 1;
     say(cast, 'escCast', { n: next, of: FRIENDS.length }, 'i18nLabel');
     say($('#e-best-score'), best ? 'escBest' : '', { n: best });
@@ -95,15 +104,16 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
   function soloTurn() {
     run.waiting = document.hidden || leaving.open;
     if (run.waiting) return;
-    const { challenge, seed, limit } = turnAt(run.seed, run.turn);
+    const { challenge, seed, limit, hard } = run.level ? run.level.steps[run.turn - 1] : turnAt(run.seed, run.turn);
     const startsAt = Date.now() + ESCAPE_READY_MS;
     run.me.gained = 0;
     play = null; // chơi lại lượt dở thì cũng bắt đầu từ phần đọc lệnh
-    emit('play', 'playing', { challenge, seed, startsAt, endsAt: startsAt + limit });
+    emit('play', 'playing', { challenge, seed, hard, startsAt, endsAt: startsAt + limit });
   }
 
   function soloDone() {
     const win = play.done === 'win';
+    if (run.level) return levelDone(win);
     settle(run.me, run.turn, win, play.at, play.limit);
     emit('result', run.me.out !== null ? 'out' : win ? 'safe' : 'hit', { challenge: play.challenge, endsAt: Date.now() + ESCAPE_RESULT_MS });
     run.timer = setTimeout(() => {
@@ -111,6 +121,68 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
       run.turn++;
       soloTurn();
     }, ESCAPE_RESULT_MS);
+  }
+
+  // --- 30 màn: một chuỗi cố định, được hỏng `spare` lần ---
+
+  function levelDone(win) {
+    run.me.gained = win ? 100 : 0;
+    run.results.push(win);
+    const end = judge(run.level, run.results);
+    if (end === 'win' && run.level.id > cleared) {
+      cleared = run.level.id;
+      try { localStorage.setItem(CLEARED, String(cleared)); } catch { /* chế độ riêng tư */ }
+    }
+    emit('result', win ? 'safe' : 'hit', { challenge: play.challenge, endsAt: Date.now() + ESCAPE_RESULT_MS });
+    run.timer = setTimeout(() => {
+      if (end) return emit('over', end === 'win' ? 'safe' : 'out');
+      run.turn++;
+      soloTurn();
+    }, ESCAPE_RESULT_MS);
+  }
+
+  function startLevel(level) {
+    start({ level, results: [] });
+  }
+
+  // Dựng một lần; lần sau chỉ cập nhật khóa mở.
+  let grid = null;
+  function buildLevels(section) {
+    const title = make('h1', { className: 'title', tabIndex: -1 });
+    say(title, 'lvTitle');
+    const sum = make('p', { className: 'g-meta', id: 'lv-sum' });
+    grid = make('ol', { className: 'lv-grid' });
+    grid.append(...LEVELS.map((level) => {
+      const li = make('li');
+      li.append(make('button', { type: 'button', className: 'btn quiet', textContent: level.id, onclick: () => startLevel(level) }));
+      return li;
+    }));
+    const back = make('button', { type: 'button', className: 'btn quiet', onclick: () => goHome() });
+    say(back, 'home');
+    const dock = make('div', { className: 'dock' });
+    dock.append(back);
+    section.append(title, sum, grid, dock);
+  }
+
+  function levels() {
+    const section = $('.screen-elevels');
+    if (!section) return;
+    stop();
+    if (!grid) buildLevels(section);
+    say($('#lv-sum'), 'lvProgress', { n: cleared, of: LEVELS.length });
+    grid.querySelectorAll('button').forEach((button, i) => {
+      button.disabled = i > cleared;
+      button.toggleAttribute('data-done', i < cleared);
+      say(button, i < cleared ? 'lvDone' : i > cleared ? 'lvLocked' : 'lvOpen', { n: i + 1 }, 'i18nLabel');
+    });
+    show('elevels');
+  }
+
+  function stop() {
+    cancelAnimationFrame(frame);
+    clearTimeout(run?.timer);
+    state = run = play = votes = null;
+    document.body.toggleAttribute('data-solo', false);
   }
 
   // Ẩn trang hay đang hỏi rời trận: bỏ lượt dở, quay lại thì chơi lại đúng lượt đó, không mất mạng.
@@ -124,10 +196,13 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
   leaving.addEventListener('close', resume);
 
   function solo() {
+    start({ seed: crypto.getRandomValues(new Uint32Array(1))[0] });
+  }
+  function start(mode) {
     clearNotice();
     clearTimeout(run?.timer);
     state = null;
-    run = { seed: crypto.getRandomValues(new Uint32Array(1))[0], turn: 1, me: newPlayer(), timer: null, waiting: false };
+    run = { ...mode, turn: 1, me: newPlayer(), timer: null, waiting: false };
     document.body.toggleAttribute('data-solo', true);
     soloTurn();
   }
@@ -143,17 +218,18 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     if (!play || play.done || state.phase !== 'play' || run?.waiting) return;
     const now = clock();
     if (now < 0) return;
-    if (reading) open();
+    if (reading) open(e);
     feed(play, { ...e, t: now });
     if (play.done) finish();
   }
 
   // Khung mở: tay hay phím đang giữ sẵn thì tính là vừa nhấn.
-  function open() {
+  // Nếu chính cú nhấn đó mở khung (`first`) thì không tính thêm lần nữa: một lần nhấn là một sự kiện.
+  function open(first) {
     reading = false;
-    if (hand) feed(play, { k: 'down', x: hand[0], y: hand[1], t: 0 });
+    if (hand && first.k !== 'down') feed(play, { k: 'down', x: hand[0], y: hand[1], t: 0 });
     // Chỉ ong cần giữ; ở thử thách khác, phím giữ sẵn sẽ chọn bừa.
-    else if (holding && play.challenge === 'bee') feed(play, { k: 'key', key: 'ok', t: 0 });
+    else if (holding && first.key !== 'ok' && play.challenge === 'bee') feed(play, { k: 'key', key: 'ok', t: 0 });
     render();
   }
 
@@ -207,6 +283,7 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     if (!key || screen() !== 'eplay' || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.target.closest?.('input, button, a, dialog, .chat-log')) return;
     e.preventDefault();
+    if (e.repeat && run?.level) return; // chơi theo màn: giữ mũi tên không được tính là bấm nhiều lần
     if (key === 'ok') {
       if (e.repeat) return;
       holding = true;
@@ -249,6 +326,12 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
   };
 
   function renderPlayers() {
+    if (run?.level) {
+      const li = make('li');
+      const spare = Math.max(0, run.level.spare - run.results.filter((win) => !win).length);
+      li.append(make('b', { textContent: t('lvSpare', { n: spare }) }));
+      return $('#e-players').replaceChildren(li);
+    }
     if (run) {
       const li = make('li');
       li.append(hearts(run.me.lives), make('b', { textContent: t('points', { n: run.me.score }) }));
@@ -271,10 +354,10 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     const id = state.challenge;
     const lines = [];
     if (win === null) {
-      lines.push(t(`how.${id}`));
+      lines.push(how(id));
       if (mouse.matches) lines.push(`${t(`keys.${id}`)}.`);
     } else {
-      if (win && state.phase === 'result' && alive()) lines.push(t('escGained', { n: me().gained }));
+      if (win && state.phase === 'result' && alive() && !run?.level) lines.push(t('escGained', { n: me().gained }));
       else lines.push(t(win ? 'escSafe' : `oops.${id}`));
       if (lifeUp) lines.push(t('escLifeUp'));
       else if (state.phase === 'play' && alive() && state.players.some((p) => p.status === 'playing' && p.seat !== state.seat)) lines.push(t('escWait'));
@@ -294,12 +377,13 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     root.toggleAttribute('data-room', !run);
     say($('#e-cmd'), `cmd.${challenge}`);
     say($('#e-cover-cmd'), `cmd.${challenge}`);
-    say($('#e-turn'), 'escTurn', { n: turn });
-    $('#e-faster').hidden = turn === 1 || limitAt(turn) === limitAt(turn - 1);
+    if (run?.level) say($('#e-turn'), 'lvStep', { n: run.level.id, step: turn, of: run.level.steps.length });
+    else say($('#e-turn'), 'escTurn', { n: turn });
+    $('#e-faster').hidden = Boolean(run?.level) || turn === 1 || limitAt(turn) === limitAt(turn - 1);
     $('#e-cover').hidden = !reading;
     $('#e-sub').textContent = subtitle(win);
     $('#e-mark').textContent = win === null ? '' : win ? '✓' : '✕';
-    say($('#e-leave'), run ? 'home' : 'leave');
+    say($('#e-leave'), run?.level ? 'lvList' : run ? 'home' : 'leave');
     renderPlayers();
   }
 
@@ -310,7 +394,7 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     const { friend, record } = ending;
     paint($('#eo-hero'), 260, 250, (ctx) => {
       ctx.translate(130, 240);
-      drawHero(ctx, friend ?? met(best), record || !run ? 'happy' : 'calm');
+      drawHero(ctx, friend ?? met(best), record || !run || ending.won ? 'happy' : 'calm');
     });
   }
   new ResizeObserver(drawEnd).observe($('#eo-hero'));
@@ -331,7 +415,10 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     $('.screen-eover').toggleAttribute('data-room', !run);
     say($('#eo-title'), run ? 'escOver' : 'ranking');
     $('#eo-ranks').hidden = Boolean(run);
-    if (run) say($('#eo-sum'), 'escScore', { n: run.me.score, turns: run.me.out });
+    if (run?.level) {
+      say($('#eo-title'), ending.won ? 'lvWon' : 'lvLost');
+      say($('#eo-sum'), 'lvSum', { n: run.level.id, win: run.results.filter(Boolean).length, of: run.level.steps.length });
+    } else if (run) say($('#eo-sum'), 'escScore', { n: run.me.score, turns: run.me.out });
     else {
       const list = ranked(state.players);
       const first = list.filter((p) => p.rank === 1);
@@ -347,11 +434,13 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     const { record, friend } = ending;
     $('#eo-record').hidden = !record;
     $('.screen-eover').toggleAttribute('data-record', record);
-    say($('#eo-best'), best ? 'escBest' : '', { n: best });
+    say($('#eo-best'), best && !run?.level ? 'escBest' : '', { n: best });
     $('#eo-friend').textContent = friend === null ? '' : t('escFriend', { who: t(`cast.${friend}`) });
     drawEnd();
     renderRematch();
   }
+
+  const nextLevel = () => (ending?.won ? LEVELS[run.level.id] : undefined); // id bắt đầu từ 1
 
   function renderRematch() {
     const enough = state.isPrivate || state.players.filter((p) => p.status !== 'left').length >= 2;
@@ -359,7 +448,9 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     $('#eo-invite').hidden = Boolean(run) || !state.isPrivate || closed;
     $('#eo-again').hidden = !run && (!canRematch || !enough);
     $('#eo-again').disabled = voted;
-    say($('#eo-again'), run ? 'escAgain' : voted ? 'voted' : 'rematch');
+    say($('#eo-again'), run?.level ? (nextLevel() ? 'lvNext' : 'escAgain') : run ? 'escAgain' : voted ? 'voted' : 'rematch');
+    if (run?.level) $('#eo-next').hidden = false;
+    say($('#eo-next'), run?.level ? 'lvList' : 'next');
     $('#eo-votes').hidden = !votes || !canRematch;
     if (votes) say($('#eo-votes'), 'votes', { votes: votes.votes, of: votes.of, s: left(votes.deadline) });
   }
@@ -395,7 +486,7 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     }
     state = m;
     if (newTurn) {
-      play = begin(m.challenge, m.seed, m.endsAt - m.startsAt);
+      play = begin(m.challenge, m.seed, m.endsAt - m.startsAt, m.hard);
       base = performance.now() + (m.startsAt - (run ? Date.now() : net.now()));
       stopped = null;
       reading = true; // vào muộn thì khung hình đầu tiên mở luôn
@@ -406,7 +497,11 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     if (m.phase === 'result' && play && !play.done) stopped ??= clock();
     show(m.phase === 'over' ? 'eover' : 'eplay');
     if (!run) people.use(m, render);
-    if (m.phase === 'over' && newPhase) finishMatch();
+    if (m.phase === 'over' && newPhase) {
+      // Màn không tính vào kỷ lục điểm.
+      if (run?.level) ending = { record: false, friend: null, won: judge(run.level, run.results) === 'win' };
+      else finishMatch();
+    }
     render(typing);
     if (!run) {
       people.fitViewport();
@@ -416,7 +511,7 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     if (m.phase !== 'over') frame = requestAnimationFrame(loop);
 
     if (newTurn) {
-      announce(`${$('#e-cmd').textContent} ${t(`how.${m.challenge}`)}`);
+      announce(`${$('#e-cmd').textContent} ${how(m.challenge)}`);
       if (alive() && !document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true });
     } else if (m.phase === 'play') {
       // Nối lại trong cùng lượt mà server chưa nhận được kết quả.
@@ -447,15 +542,19 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
   };
   $('#e-leave').onclick = () => {
     pause();
-    askLeave(run ? 'escQuit' : state.isPrivate ? 'leavePrivate' : 'leaveStrangers', leave);
+    askLeave(run ? 'escQuit' : state.isPrivate ? 'leavePrivate' : 'leaveStrangers', run?.level ? levels : leave);
   };
+  const campaign = $('#e-campaign');
+  if (campaign) campaign.onclick = levels;
   $('#eo-home').onclick = leave;
   $('#eo-invite').onclick = () => copyInvite(location.origin + (roomPath() ?? '/'));
   $('#eo-next').onclick = () => {
+    if (run?.level) return levels();
     leaveServer();
     findNext();
   };
   $('#eo-again').onclick = () => {
+    if (run?.level) return startLevel(nextLevel() ?? run.level);
     if (run) return solo();
     if (!net.send({ t: 'rematch', round: state.round })) return;
     voted = true;
@@ -464,6 +563,7 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
 
   return {
     solo,
+    levels,
     home: renderHome,
     state: onState,
     players: onPlayers,
@@ -490,10 +590,7 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     reset() {
       if (!state) return;
       const inRoom = !run;
-      cancelAnimationFrame(frame);
-      clearTimeout(run?.timer);
-      state = run = play = votes = null;
-      document.body.toggleAttribute('data-solo', false);
+      stop();
       if (inRoom) people.leave();
     },
     get phase() { return state?.phase ?? null; },

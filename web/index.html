@@ -8,6 +8,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/base.css">
 <script src="/theme.js"></script>
+<link rel="stylesheet" href="/blocks.css">
+<link rel="stylesheet" href="/duel.css">
 <link rel="stylesheet" href="/escape.css">
 <script type="module" src="/app.js"></script>
 </head>
@@ -15,6 +17,7 @@
 <div class="app">
   <header class="topbar">
     <p class="brand"></p>
+    <button type="button" id="arcade-open" data-i18n="arcadeOpen"></button>
     <div class="lang" role="group" data-i18n-label="lang">
       <button type="button" data-lang="vi" lang="vi" aria-label="Tiếng Việt">VI</button>
       <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
@@ -52,7 +55,10 @@
           <input id="code-input" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
           <button type="submit" class="btn quiet" data-i18n="openRoom"></button>
         </form>
-        <button type="button" class="btn quiet" id="solo" data-i18n="soloPlay" hidden></button>
+        <div class="home-more">
+          <button type="button" class="btn quiet" id="solo" data-i18n="soloPlay" hidden></button>
+          <button type="button" class="btn quiet" id="e-campaign" data-i18n="lvPlay" hidden></button>
+        </div>
         <p class="small no-signup" data-i18n="noSignup"></p>
       </div>
     </section>
@@ -283,6 +289,20 @@
         <button type="button" class="btn danger" id="rv-remove" data-i18n="remove" hidden></button>
       </div>
     </section>
+
+    <section class="screen screen-arcade" data-screen="arcade" hidden>
+      <h1 class="title" tabindex="-1" data-i18n="arcadeTitle"></h1>
+      <ul class="games">
+        <li><button type="button" class="btn quiet" data-local="blocks"><b data-i18n="blkName"></b><span data-i18n="blkWhy"></span></button></li>
+        <li><button type="button" class="btn quiet" data-local="xo"><b data-i18n="duelName.xo"></b><span data-i18n="duelWhy.xo"></span></button></li>
+        <li><button type="button" class="btn quiet" data-local="caro"><b data-i18n="duelName.caro"></b><span data-i18n="duelWhy.caro"></span></button></li>
+      </ul>
+      <div class="dock"><button type="button" class="btn quiet" id="arcade-back" data-i18n="home"></button></div>
+    </section>
+
+    <section class="screen screen-blocks" data-screen="blocks" hidden></section>
+    <section class="screen screen-duel" data-screen="duel" hidden></section>
+    <section class="screen screen-elevels" data-screen="elevels" hidden></section>
 
     <section class="screen screen-message" data-screen="message" hidden>
       <h1 class="title" tabindex="-1" id="message-text"></h1>

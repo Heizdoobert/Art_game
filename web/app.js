@@ -1,9 +1,11 @@
 // Điều khiển màn hình theo message của server.
-import { GAME_NAME, MAX_NAME_LENGTH, MAX_OPS, MAX_POINTS, MODES, SAVED_HALF_AFTER_MS } from '../shared/config.js';
+import { GAME_NAME, LOCAL_GAMES, MAX_NAME_LENGTH, MAX_OPS, MAX_POINTS, MODES, SAVED_HALF_AFTER_MS } from '../shared/config.js';
 import { LAYOUTS } from '../shared/layouts.js';
 import { COLORS, BRUSHES } from '../shared/palette.js';
 import { isRoomCode, isRoundId, parseClient } from '../shared/protocol.js';
+import { createBlocks } from './blocks.js';
 import { createPad } from './draw.js';
+import { createDuel } from './duel.js';
 import { createEscape } from './escape.js';
 import { createGuess } from './guess.js';
 import { say, t, lang, setLang, translate } from './i18n.js';
@@ -92,9 +94,17 @@ function notify(key, { tone = 'info', link = null, linkText = 'lastPicture', par
 
 const clearNotice = () => { $('.notice').hidden = true; };
 
+// Màn chơi tại máy, không dính tới server.
+const LOCAL = ['arcade', 'blocks', 'duel', 'elevels'];
+const playingLocal = () => escape.isSolo || LOCAL.includes(screen);
+
 function show(name) {
   if (screen === name) return;
   screen = name;
+  // Việc bấm lúc mất mạng không được gửi khi nối lại rồi kéo người chơi ra khỏi trò.
+  if (LOCAL.includes(name)) intent = null;
+  if (name !== 'blocks') blocks.stop();
+  if (name !== 'duel') duel.stop();
   if (!['draw', 'gpick', 'gwatch', 'gresult', 'eplay'].includes(name)) $('#leave').close();
   document.body.dataset.screen = name;
   for (const el of document.querySelectorAll('.screen')) el.hidden = el.dataset.screen !== name;
@@ -366,17 +376,17 @@ function showMessage(key, action, onAction) {
 
 // --- Message từ server ---
 
-// Đang chơi một mình thì chuyện của kết nối chờ đến khi về trang đầu.
+// Đang chơi một mình hay chơi tại máy thì chuyện của kết nối chờ đến khi về trang đầu.
 let afterSolo = null;
 function later(then) {
-  if (escape.isSolo) afterSolo = then;
-  return escape.isSolo;
+  if (playingLocal()) afterSolo = then;
+  return playingLocal();
 }
 
 const handlers = {
   welcome({ state }) {
     $('.net').hidden = true;
-    if (escape.isSolo) return;
+    if (playingLocal()) return;
     // Phiếu có thể đã bị xóa trong lúc mất mạng; còn bỏ phiếu thì server gửi `rematch` ngay sau.
     rematch = null;
     voted = false;
@@ -499,7 +509,7 @@ const handlers = {
         net.open();
       });
     }
-    if (escape.isSolo) return;
+    if (playingLocal()) return;
     const key = `idle.${reason}`;
     // Rời phòng cũ để tìm phòng mới (searching sẽ đến ngay sau), hoặc đã tự về trang đầu.
     if (reason === 'cancelled' && ((intent && screen !== 'lobby') || screen === 'home')) return;
@@ -524,6 +534,7 @@ const handlers = {
       if (later(() => handlers.error({ code }))) return;
       return showMessage('error.version', 'reload', () => location.reload());
     }
+    if (playingLocal()) return;
     if (code === 'room_unavailable' || (screen === 'loading' && ['rate_limited', 'wrong_state'].includes(code))) return goHome(`error.${code}`, { tone: 'error' });
     if (code === 'bad_op') pad?.sync();
     if (code === 'rate_limited') setTimeout(() => pad?.sync(), 2000);
@@ -561,7 +572,7 @@ const net = createNet({
   onMessage: (m) => !(leaving && stillLeaving(m)) && Object.hasOwn(handlers, m.t) && handlers[m.t](m),
   onDown: () => {
     $('.net').hidden = false; // chơi một mình thì CSS ẩn dải này
-    if (!escape.isSolo) announce(t('reconnecting'));
+    if (!playingLocal()) announce(t('reconnecting'));
   },
 });
 
@@ -606,6 +617,19 @@ const escape = createEscape({
     start({ queue: true, mode: 'escape' });
   },
 });
+
+// --- Trò chơi tại máy ---
+
+const local = { show, announce, back: () => show('arcade') };
+const blocks = createBlocks({ root: $('.screen-blocks'), ...local });
+const duel = createDuel({ root: $('.screen-duel'), ...local });
+
+$('#arcade-open').onclick = () => {
+  clearNotice();
+  show('arcade');
+};
+$('#arcade-back').onclick = () => goHome(); // goHome chạy việc đã hoãn trong lúc chơi
+for (const id of LOCAL_GAMES) $(`[data-local=${id}]`).onclick = () => (id === 'blocks' ? blocks.open() : duel.open(id));
 
 // --- Đồng hồ ---
 
@@ -769,6 +793,8 @@ function renderLang() {
   if (guess.phase) guess.render();
   else if (escape.phase) escape.render();
   else renderPrompt();
+  if (screen === 'blocks') blocks.render();
+  if (screen === 'duel') duel.render();
   picture.renderPrompt();
 }
 

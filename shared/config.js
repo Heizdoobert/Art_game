@@ -3,6 +3,7 @@
 export const PROTOCOL_VERSION = 4;
 
 export const MODES = ['puzzle', 'guess', 'escape']; // ghép tranh, vẽ & đoán, thoát nạn; client không gửi thì là puzzle
+export const LOCAL_GAMES = ['blocks', 'xo', 'caro']; // chơi ngay trên máy, không thuộc MODES
 
 export const LANGS = ['vi', 'en'];
 

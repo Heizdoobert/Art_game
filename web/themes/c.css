@@ -250,6 +250,8 @@ dialog::backdrop { background: rgb(12 59 46 / .7); }
 .g-players li[data-me] { border-width: 3px; outline: 0; }
 .g-players li:not([data-me]) { border-color: transparent; }
 @media (max-height: 660px) { .screen-home .hero { --t: min(100px, 11dvh, 30vw); } }
+/* Màn thấp: Thoát nạn có thêm hàng kỷ lục và nút 30 màn. */
+@media (max-height: 660px) { .screen-home[data-escape] .dock { gap: 5px; padding-block: 8px; } }
 @media (max-height: 800px) {
   .screen-home .hero { --t: 6.4dvh; }
 }

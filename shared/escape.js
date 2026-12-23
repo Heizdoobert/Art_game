@@ -334,13 +334,294 @@ export const CHALLENGES = {
   },
 };
 
-export const begin = (challenge, seed, limit) => ({
-  challenge, limit, s: CHALLENGES[challenge].setup(random(seed), limit), done: null, at: null, last: null,
+// --- Bản khó (`hard` 1-3) cho 30 màn (docs/local-games.md) ---
+// Không truyền `hard` thì không đi qua đoạn này: trạng thái mặc định giữ nguyên từng byte.
+
+const BASE = { ...CHALLENGES }; // bản mặc định, giữ trước khi ghép
+const lv = (hard, list) => list[hard - 1];
+// Lần bấm hay chạm không trúng gì: quá `spare` lần là thua, để không gõ bừa được.
+// t = 0 là ngón tay đã đặt sẵn lúc khung mở (web/escape.js open()), không tính là bấm trượt.
+const slip = (s, e) => e.t > 0 && (e.k === 'down' || (e.k === 'key' && e.key === 'ok')) && ++s.slips > s.spare;
+
+const HARD = {
+  // Hai mố hẹp hơn; bằng phím thì mỗi nấc ván ngắn hơn nên phải bấm nhiều lần hơn.
+  bridge: {
+    setup: (rand, limit, hard) => ({ ...BASE.bridge.setup(rand), band: lv(hard, [80, 70, 60]), step: lv(hard, [40, 30, 24]) }),
+    on(s, e) {
+      if (e.k === 'key' && e.key === 'right') {
+        s.plank = Math.min(1, s.plank + s.step / (s.xr - s.xl));
+        if (s.plank > 0.999) return true;
+      }
+      if (e.k === 'down' || e.k === 'up') { s.path = []; s.side = null; }
+      if (e.k !== 'down' && e.k !== 'move') return;
+      s.path.push(e.x, e.y);
+      const { x0 = e.x, y0 = e.y } = e;
+      const n = Math.ceil(Math.hypot(e.x - x0, e.y - y0) / 10) || 1;
+      for (let i = 1; i <= n; i++) {
+        const x = x0 + ((e.x - x0) * i) / n;
+        const y = y0 + ((e.y - y0) * i) / n;
+        const side = x >= s.xl - 200 && x <= s.xl + 40 && Math.abs(y - s.yl) <= s.band ? 'L'
+          : x >= s.xr - 40 && x <= s.xr + 200 && Math.abs(y - s.yr) <= s.band ? 'R' : null;
+        if (side && s.side && side !== s.side) return true;
+        if (side) s.side = side;
+        else if (y < Math.min(s.yl, s.yr) - 220 || y > Math.max(s.yl, s.yr) + 220) s.side = null;
+      }
+    },
+  },
+
+  // Nhiều đợt thiên thạch: che xong đợt này mới lộ hướng đợt sau. Sai hướng là về đợt đầu; sai quá số lần cho phép (1, 1, 0 theo hard) là thua.
+  // Một nét được xét khi nhấc tay, và không được quét sang hướng khác (lệch quá 65 độ) để quét bừa không ăn.
+  umbrella: {
+    setup(rand, limit, hard) {
+      const s = BASE.umbrella.setup(rand);
+      const seq = [s.slant];
+      while (seq.length < lv(hard, [2, 3, 3])) seq.push(((seq.at(-1) + 1 + int(rand, 1, 2)) % 3) - 1);
+      const reach = lv(hard, [[150, 350], [160, 320], [175, 295]]);
+      return { ...s, seq, wave: 0, reach, spent: false, spare: lv(hard, [1, 1, 0]), slips: 0 };
+    },
+    on(s, e) {
+      const aim = (wave) => {
+        s.wave = wave;
+        s.slant = s.seq[wave];
+        s.path = [];
+        s.hits.fill(false);
+      };
+      // Trả false khi hết lượt sai: thua.
+      const wrong = () => (++s.slips > s.spare ? false : aim(0));
+      const blocked = () => (s.wave === s.seq.length - 1 ? true : aim(s.wave + 1));
+      if (e.k === 'key') {
+        const way = { left: -1, up: 0, right: 1 }[e.key];
+        if (way === undefined) return;
+        return way === s.slant ? blocked() : wrong();
+      }
+      if (e.k === 'up' && !s.spent && s.hits.every(Boolean)) return blocked();
+      if (e.k === 'down' || e.k === 'up') { s.path = []; s.hits.fill(false); s.spent = false; }
+      if (e.k === 'down' || e.k === 'move') s.path.push(e.x, e.y);
+      if (e.k !== 'move' || s.spent) return;
+      // Đoạn vừa kéo cắt tia `deg` độ ở cách chân ô bao xa; null là không cắt.
+      const cross = (deg) => {
+        const a = (deg * Math.PI) / 180;
+        const [dx, dy] = [Math.sin(a), -Math.cos(a)];
+        const off = (x, y) => (x - s.hx) * dy - (y - 780) * dx;
+        const along = (x, y) => (x - s.hx) * dx + (y - 780) * dy;
+        const [o0, o1] = [off(e.x0, e.y0), off(e.x, e.y)];
+        if (o0 * o1 > 0 || o0 === o1) return null;
+        const f = o0 / (o0 - o1);
+        return along(e.x0, e.y0) * (1 - f) + along(e.x, e.y) * f;
+      };
+      if ([-65, 65].some((side) => cross(s.slant * 35 + side) >= 60)) {
+        s.spent = true;
+        s.hits.fill(false);
+        return wrong();
+      }
+      s.hits.forEach((_, i) => {
+        const d = cross(s.slant * 35 + i * 20 - 40);
+        if (d !== null && d >= s.reach[0] && d <= s.reach[1]) s.hits[i] = true;
+      });
+    },
+  },
+
+  // Nhiều cá mập, phải bắt đủ. Khoanh hay chọn trúng phao là thua.
+  shark: {
+    setup(rand, limit, hard) {
+      const s = BASE.shark.setup(rand);
+      const fish = shuffle(rand, range(5)).slice(0, lv(hard, [2, 3, 4]));
+      s.items.forEach((o, i) => Object.assign(o, { shark: fish.includes(i), caught: false }));
+      return { ...s, close: lv(hard, [150, 110, 80]) };
+    },
+    on(s, e) {
+      const catchAll = (list) => {
+        const bad = list.find((o) => !o.shark);
+        if (bad) return false;
+        for (const o of list) o.caught = true;
+        return s.items.every((o) => !o.shark || o.caught) || undefined;
+      };
+      const i = choose(s, e, s.items.map((o) => !o.caught));
+      if (i >= 0) return catchAll([s.items[i]]);
+      if (e.k === 'down') s.path = [];
+      if (e.k === 'down' || e.k === 'move' || e.k === 'up') s.path.push(e.x, e.y);
+      if (e.k !== 'up') return;
+      const path = s.path;
+      s.path = [];
+      if (!near(e, path[0], path[1], s.close)) return;
+      const caught = s.items.filter((o) => !o.caught && inside(path, o.x, o.y));
+      if (caught.length === 0) return;
+      s.path = path;
+      return catchAll(caught);
+    },
+  },
+
+  // Nhiều lỗ hơn, vỡ theo ba đợt. Chạm hay bấm vào chỗ không có lỗ quá số lần cho phép là thua.
+  boat: {
+    setup(rand, limit, hard) {
+      const cells = shuffle(rand, range(8));
+      return {
+        spare: lv(hard, [2, 1, 0]),
+        slips: 0,
+        holes: [0, 0, 0.4, 0.4, 0.65, 0.65, 0.65].slice(0, 4 + hard).map((share, i) => ({
+          x: 200 + 200 * (cells[i] % 4) + int(rand, -20, 20),
+          y: (cells[i] < 4 ? 560 : 740) + int(rand, -20, 20),
+          from: part(limit, share),
+          plugged: null,
+        })),
+        pick: 0,
+      };
+    },
+    on(s, e) {
+      const open = s.holes.map((h) => h.plugged === null && e.t >= h.from);
+      let i = choose(s, e, open);
+      if (e.k === 'down') {
+        const far = (h) => Math.hypot(h.x - e.x, h.y - e.y);
+        const [hole] = s.holes.filter((h, j) => open[j] && far(h) <= 90).sort((a, b) => far(a) - far(b));
+        i = s.holes.indexOf(hole);
+      }
+      if (i < 0) return slip(s, e) ? false : undefined;
+      s.holes[i].plugged = e.t;
+      if (s.holes.every((h) => h.plugged !== null)) return true;
+    },
+  },
+
+  // Nối lần lượt nhiều phích, vùng nhận phích hẹp hơn.
+  wire: {
+    setup(rand, limit, hard) {
+      const s = BASE.wire.setup(rand);
+      const queue = shuffle(rand, s.sockets).slice(0, lv(hard, [2, 2, 3]));
+      return { ...s, queue, want: queue[0], step: 0, r: lv(hard, [110, 100, 92]) };
+    },
+    on(s, e) {
+      let i = choose(s, e, [true, true, true]);
+      if (e.k === 'down') s.wire = near(e, ...WIRE, 130) ? [e.x, e.y] : null;
+      if (e.k === 'move' && s.wire) s.wire = [e.x, e.y];
+      if (e.k === 'up' && s.wire) {
+        i = SOCKETS.findIndex(([x, y]) => near(e, x, y, s.r));
+        s.wire = null;
+      }
+      if (i < 0) return;
+      const right = s.sockets[i] === s.want;
+      if (right && s.step < s.queue.length - 1) { s.want = s.queue[++s.step]; return; }
+      s.wire = [...SOCKETS[i]];
+      return right;
+    },
+  },
+
+  // Nhiều mứt hơn, phải lau sạch hết, miếng lau nhỏ hơn; bằng phím thì mỗi lần chỉ lau một hàng ba ô.
+  window: {
+    setup(rand, limit, hard) {
+      const dirty = Array(35).fill(false);
+      const count = lv(hard, [28, 30, 32]);
+      for (const i of shuffle(rand, range(35)).slice(0, count)) dirty[i] = true;
+      return { dirty, left: count, sponge: null, r: lv(hard, [75, 68, 60]) };
+    },
+    on(s, e) {
+      const wipe = (hit) => s.dirty.forEach((d, i) => {
+        if (!d || !hit(200 + 100 * (i % 7), 300 + 100 * Math.floor(i / 7))) return;
+        s.dirty[i] = false;
+        s.left--;
+      });
+      if (e.k === 'key' && DIR[e.key]) {
+        const row = () => wipe((x, y) => Math.abs(x - s.sponge[0]) <= 100 && y === s.sponge[1]);
+        if (!s.sponge) { s.sponge = [300, 300]; row(); }
+        const flat = e.key === 'left' || e.key === 'right';
+        const snap = (v, first, gap, count, d) => first + gap * Math.min(count - 1, Math.max(0, Math.round((v - first) / gap) + d));
+        s.sponge = [snap(s.sponge[0], 300, 200, 3, flat ? DIR[e.key] : 0), snap(s.sponge[1], 300, 100, 5, flat ? 0 : DIR[e.key])];
+        row();
+      }
+      if (e.k === 'down' || e.k === 'move') {
+        s.sponge = [e.x, e.y];
+        wipe((x, y) => swept(e, x, y, s.r));
+      }
+      if (e.k === 'up') s.sponge = null;
+      if (s.left === 0) return true;
+    },
+  },
+
+  // Ong đáp sớm hơn, đậu lâu hơn, mũi nhỏ hơn và tay được xê dịch ít hơn.
+  bee: {
+    minMs: (limit, hard) => part(limit, lv(hard, [0.85, 0.88, 0.92])),
+    setup: (rand, limit, hard) => ({
+      ...BASE.bee.setup(rand),
+      land: lv(hard, [0.28, 0.24, 0.2]),
+      leave: lv(hard, [0.85, 0.88, 0.92]),
+      r: lv(hard, [90, 80, 70]),
+      slack: lv(hard, [66, 63, 60]),
+    }),
+    on(s, e, limit) {
+      const land = part(limit, s.land);
+      const leave = part(limit, s.leave);
+      if (e.t < land) {
+        if (e.k === 'down' || e.k === 'move') s.held = near(e, s.x, s.y, s.r) ? [e.x, e.y] : null;
+        if (e.k === 'key' && e.key === 'ok') s.held = [s.x, s.y];
+        if (e.k === 'up' || e.k === 'keyup') s.held = null;
+        return;
+      }
+      if (!s.held) { s.at = land; return false; }
+      if (e.t >= leave) { s.at = leave; return true; }
+      if (e.k === 'up' || e.k === 'keyup' || (e.k === 'move' && !near(e, ...s.held, s.slack))) return false;
+    },
+  },
+
+  // Đông chim hơn, bay nhanh hơn, đến theo từng cặp; bấm hay chạm trượt quá số lần cho phép là thua.
+  // Chỉ chạm mới đuổi được chim: kéo lê khắp khung không ăn.
+  pigeons: {
+    setup(rand, limit, hard) {
+      const starts = shuffle(rand, [[0, 200], [0, 550], [250, 0], [750, 0], [1000, 200], [1000, 550]]);
+      return {
+        birds: starts.slice(0, lv(hard, [5, 6, 6])).map(([x0, y0], i) => {
+          const k = LANDING / Math.hypot(x0 - BREAD[0], y0 - BREAD[1]);
+          return {
+            x0, y0,
+            x1: Math.round(BREAD[0] + (x0 - BREAD[0]) * k),
+            y1: Math.round(BREAD[1] + (y0 - BREAD[1]) * k),
+            from: part(limit, [0.04, 0.34, 0.64][Math.floor(i / 2)]),
+            gone: null,
+          };
+        }),
+        flight: part(limit, lv(hard, [0.34, 0.3, 0.27])),
+        r: lv(hard, [110, 100, 90]),
+        spare: lv(hard, [2, 1, 0]),
+        slips: 0,
+        pick: 0,
+        at: null,
+      };
+    },
+    on(s, e) {
+      const landed = s.birds.find((b) => b.gone === null && e.t >= b.from + s.flight);
+      if (landed) { s.at = landed.from + s.flight; return false; }
+      const flying = s.birds.map((b) => b.gone === null && e.t >= b.from);
+      if (!flying[s.pick]) s.pick = 0;
+      const picked = choose(s, e, flying);
+      let hit = false;
+      s.birds.forEach((b, i) => {
+        if (!flying[i]) return;
+        const u = (e.t - b.from) / s.flight;
+        const touched = e.k === 'down' &&
+          near(e, b.x0 + (b.x1 - b.x0) * u, b.y0 + (b.y1 - b.y0) * u, s.r);
+        if (i === picked || touched) { b.gone = e.t; hit = true; }
+      });
+      if (s.birds.every((b) => b.gone !== null)) return true;
+      if (!hit && slip(s, e)) return false;
+    },
+  },
+};
+
+// Ghép bản khó vào từng thử thách; thứ tự khóa giữ nguyên vì turnAt xáo theo đó.
+for (const id of Object.keys(BASE)) {
+  const base = BASE[id];
+  const tough = HARD[id];
+  CHALLENGES[id] = {
+    minMs: (limit, hard) => (hard && tough.minMs ? tough.minMs(limit, hard) : base.minMs(limit)),
+    setup: (rand, limit, hard) => (hard ? tough.setup(rand, limit, hard) : base.setup(rand, limit)),
+    on: (s, e, limit, hard) => (hard ? tough.on(s, e, limit, hard) : base.on(s, e, limit)),
+  };
+}
+
+export const begin = (challenge, seed, limit, hard) => ({
+  challenge, limit, ...(hard && { hard }), s: CHALLENGES[challenge].setup(random(seed), limit, hard), done: null, at: null, last: null,
 });
 
 export function feed(play, e) {
   if (play.done) return play;
-  const { challenge, limit, s, last } = play;
+  const { challenge, limit, hard, s, last } = play;
   // Đã thắng nhưng sớm hơn minMs: đợi đến mốc đó mới báo, vì server bỏ kết quả sớm hơn.
   if (play.at !== null) {
     if (e.t >= play.at) play.done = 'win';
@@ -354,11 +635,11 @@ export function feed(play, e) {
   if (e.k === 'down' || e.k === 'move') play.last = [e.x, e.y];
   if (e.k === 'up') play.last = null;
   const { on, minMs } = CHALLENGES[challenge];
-  const result = on(s, e, limit);
+  const result = on(s, e, limit, hard);
   if (result === undefined) return play;
   play.at = s.at ?? Math.round(e.t);
   if (!result) play.done = 'fail';
-  else if (e.t >= minMs(limit)) play.done = 'win';
-  else play.at = minMs(limit);
+  else if (e.t >= minMs(limit, hard)) play.done = 'win';
+  else play.at = minMs(limit, hard);
   return play;
 }

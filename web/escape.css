@@ -12,7 +12,14 @@ body[data-solo] .net { display: none; }
 .screen-home[data-escape] .dock { flex-flow: row wrap; }
 .screen-home[data-escape] .dock > * { flex: 1 0 100%; order: 1; }
 .screen-home[data-escape] .dock > :is(.modes, #pitch, #e-best, #play) { order: 0; }
-.screen-home[data-escape] .dock > :is(#invite, #solo) { flex: 1 1 40%; order: 0; }
+.screen-home[data-escape] .dock > :is(#invite, #solo, #e-campaign) { flex: 1 1 26%; order: 0; }
+
+/* Chọn màn */
+.screen-elevels { gap: 10px; justify-content: center; text-align: center; }
+.lv-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0 12px; padding: 0; list-style: none; }
+.lv-grid .btn { width: 100%; min-width: 0; min-height: 44px; padding: 0; }
+.lv-grid .btn:disabled { opacity: .4; }
+.lv-grid .btn[data-done] { text-decoration: underline; text-decoration-thickness: 3px; }
 
 /* Màn chơi */
 .app .screen-eplay { gap: 6px; padding: 4px 0 6px; overflow: hidden; max-width: 640px; }

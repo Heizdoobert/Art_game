@@ -1,0 +1,57 @@
+/* Trò "Lát Sân". Chỉ dùng biến màu của theme; mọi lớp mang tiền tố blk- vì .blocks, .tile, .dock đã có nghĩa khác. */
+.app .screen-blocks { gap: 6px; padding: 6px 8px 8px; }
+
+.blk-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.app .screen-blocks .title { font-size: 22px; line-height: 1.3; text-align: center; margin: 0; }
+.app .screen-blocks .blk-small { min-height: 44px; padding: 4px 10px; font-size: 14px; }
+
+.blk-scores { display: flex; justify-content: space-between; gap: 8px; padding: 2px 12px; font-weight: 700; background: var(--surface); color: var(--on-surface); border: 2px solid var(--frame); border-radius: var(--radius); font-variant-numeric: tabular-nums; }
+.blk-scores b { font-size: 1.25rem; }
+
+/* Sân vuông, lấy cạnh nhỏ hơn của chỗ còn lại. */
+.app .screen-blocks > .blk-fit { flex: 1 1 0; min-height: 220px; container-type: size; display: grid; place-items: center; }
+.blk-board { width: min(100cqw, 100cqh); aspect-ratio: 1; display: grid; grid-template-rows: repeat(9, minmax(0, 1fr)); gap: 2px; padding: 5px; background: var(--frame); border-radius: var(--radius); }
+.blk-row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 2px; }
+
+.blk-cell { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: var(--surface); touch-action: manipulation; }
+/* Con trỏ bàn phím: viền hai màu để thấy được cả trên gạch lẫn trên nền. */
+.blk-cell:focus-visible { z-index: 1; outline: 3px solid var(--on-surface); outline-offset: 0; }
+.blk-cell:focus-visible::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--surface); border-radius: inherit; }
+
+/* Bốn loại gạch khác nhau bằng hoa văn, không chỉ bằng màu. */
+.blk-board .blk-cell[data-tile], .blk-mini { --line: color-mix(in srgb, var(--on-accent) 60%, transparent); background-color: var(--accent); box-shadow: inset 0 0 0 2px var(--line), inset 0 -3px 0 var(--line); }
+.blk-board .blk-cell[data-tile="1"], .blk-mini[data-tile="1"] { background-image: linear-gradient(135deg, transparent 44%, var(--line) 44% 56%, transparent 56%); }
+.blk-board .blk-cell[data-tile="2"], .blk-mini[data-tile="2"] { background-image: linear-gradient(transparent 42%, var(--line) 42% 56%, transparent 56%); }
+.blk-board .blk-cell[data-tile="3"], .blk-mini[data-tile="3"] { background-image: radial-gradient(circle, var(--line) 0 24%, transparent 28%); }
+.blk-board .blk-cell[data-tile="4"], .blk-mini[data-tile="4"] { background-image: linear-gradient(90deg, transparent 44%, var(--line) 44% 56%, transparent 56%), linear-gradient(transparent 44%, var(--line) 44% 56%, transparent 56%); }
+
+/* Xem trước: đặt được là viền liền, không được là gạch chéo và viền đứt. */
+.blk-board .blk-cell[data-preview=ok] { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); box-shadow: inset 0 0 0 3px var(--on-surface); }
+.blk-board .blk-cell[data-preview=no] { background: repeating-linear-gradient(45deg, var(--surface) 0 4px, var(--on-surface) 4px 6px); box-shadow: none; outline: 2px dashed var(--on-surface); outline-offset: -2px; }
+.blk-cell[data-flash] { box-shadow: inset 0 0 0 4px var(--accent); }
+
+.blk-msg { min-height: 2.6em; display: grid; place-content: center; font-size: 13px; font-weight: 700; line-height: 1.3; text-align: center; text-wrap: balance; }
+
+.blk-foot { height: 84px; }
+.blk-hand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; height: 100%; }
+.blk-slot { display: grid; place-items: center; min-width: 0; padding: 4px; background: var(--surface); color: var(--on-surface); border: 2px solid var(--frame); border-radius: var(--radius); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.blk-slot[aria-pressed=true] { outline: 4px solid var(--on-scene); outline-offset: 1px; background: color-mix(in srgb, var(--on-surface) 18%, var(--surface)); transform: translateY(-3px); }
+.blk-slot:focus-visible { outline: 4px dashed var(--on-scene); outline-offset: 2px; }
+.blk-slot[data-stuck] .blk-shape { opacity: .35; }
+.blk-slot[data-dragging] .blk-shape { visibility: hidden; }
+.blk-shape { --cell: 18px; display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-template-rows: repeat(var(--rows), var(--cell)); pointer-events: none; }
+.blk-mini { margin: 1px; border-radius: 3px; }
+.blk-ghost { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; opacity: .6; }
+.blk-ghost .blk-shape { --cell: inherit; }
+
+.blk-over { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 100%; padding: 4px 10px; background: var(--surface); color: var(--on-surface); border: 3px solid var(--frame); border-radius: var(--radius); }
+.app .screen-blocks .blk-over h2 { font-size: 18px; }
+.blk-over p { font-size: 13px; font-weight: 700; }
+.blk-over .btn { flex: none; }
+
+@media (max-height: 700px) {
+  .app .screen-blocks { gap: 4px; padding-top: 4px; padding-bottom: 6px; }
+  .blk-foot { height: 76px; }
+  .blk-shape { --cell: 16px; }
+  .blk-msg { min-height: 2.6em; font-size: 12px; }
+}
