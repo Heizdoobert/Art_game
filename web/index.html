@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light">
 <title>Guess What</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -34,8 +34,12 @@
       <h1 class="title game-name" tabindex="-1"></h1>
       <div class="hero" aria-hidden="true"><i class="tile" data-seat="0"></i><i class="tile" data-seat="1"></i><i class="tile" data-seat="2"></i><i class="tile" data-seat="3"></i></div>
       <div class="dock">
-        <p class="lead" data-i18n="lead"></p>
-        <p data-i18n="pitch"></p>
+        <fieldset class="modes" id="modes">
+          <legend class="sr" data-i18n="modeAsk"></legend>
+          <label class="mode"><input type="radio" name="mode" value="puzzle" checked><b data-i18n="modePuzzle"></b><span data-i18n="modePuzzleWhy"></span></label>
+          <label class="mode"><input type="radio" name="mode" value="guess"><b data-i18n="modeGuess"></b><span data-i18n="modeGuessWhy"></span></label>
+        </fieldset>
+        <p id="pitch" data-i18n="pitch" hidden></p>
         <button type="button" class="btn big primary" id="play" data-i18n="play"></button>
         <button type="button" class="btn quiet" id="invite" data-i18n="invite"></button>
         <button type="button" class="btn quiet" id="solo" data-i18n="soloPlay" hidden></button>
@@ -44,7 +48,7 @@
     </section>
 
     <section class="screen screen-search" data-screen="search" hidden>
-      <h1 class="title" tabindex="-1" data-i18n="searching"></h1>
+      <h1 class="title" tabindex="-1" id="search-title" data-i18n="searching"></h1>
       <ul class="seats">
         <li data-seat="0" data-state="you"><i class="avatar" aria-hidden="true"></i><span data-i18n="you"></span></li>
         <li data-seat="1" data-state="empty"><i class="avatar" aria-hidden="true"></i><span data-i18n="waiting"></span></li>
@@ -105,6 +109,70 @@
         <div class="draw-actions">
           <button type="button" class="btn primary" id="done" aria-pressed="false"></button>
           <button type="button" class="btn quiet" id="leave-draw" data-i18n="leave"></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen screen-gpick" data-screen="gpick" hidden>
+      <p class="g-meta"><span class="g-turn"></span> <span class="timer"><span class="timer-value"></span> <small data-i18n="seconds"></small></span></p>
+      <h1 class="title" tabindex="-1" id="gp-title"></h1>
+      <ul class="g-players" id="gp-players" data-i18n-label="players"></ul>
+      <div class="dock">
+        <div class="g-words" id="gp-words">
+          <button type="button" class="btn big primary"></button>
+          <button type="button" class="btn big primary"></button>
+          <button type="button" class="btn big primary"></button>
+        </div>
+        <button type="button" class="btn quiet g-leave" data-i18n="leave"></button>
+      </div>
+    </section>
+
+    <section class="screen screen-gwatch" data-screen="gwatch" hidden>
+      <header class="draw-head">
+        <p class="timer" role="timer"><span class="timer-value"></span> <small data-i18n="seconds"></small></p>
+        <div class="prompt-box">
+          <h1 class="prompt" tabindex="-1" id="g-mask"></h1>
+          <p class="g-sub"><span id="g-who"></span> · <span class="g-turn"></span></p>
+        </div>
+        <button type="button" class="btn quiet g-leave" data-i18n="leave"></button>
+      </header>
+      <div class="stage"><div class="fit"><div class="cv"><canvas id="g-view" role="img" data-i18n-label="guessCanvas"></canvas></div></div></div>
+      <ul class="g-players" id="g-players" data-i18n-label="players"></ul>
+      <ul class="g-feed" id="g-feed" data-i18n-label="guesses"></ul>
+      <form class="g-form" novalidate>
+        <input id="g-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" data-i18n-label="guessLabel">
+        <button type="submit" class="btn primary" id="g-send" data-i18n="sendGuess"></button>
+      </form>
+    </section>
+
+    <section class="screen screen-gresult" data-screen="gresult" hidden>
+      <p class="g-meta"><span class="g-turn"></span> <span class="timer"><span class="timer-value"></span> <small data-i18n="seconds"></small></span></p>
+      <div class="note g-answer">
+        <h1 class="title" tabindex="-1" id="gr-word"></h1>
+        <p id="gr-other"></p>
+        <p class="small" id="gr-by"></p>
+      </div>
+      <div class="stage"><div class="fit"><div class="cv"><canvas id="gr-view" role="img" data-i18n-label="resultCanvas"></canvas></div></div></div>
+      <ul class="g-players" id="gr-players" data-i18n-label="players"></ul>
+      <div class="actions">
+        <button type="button" class="btn quiet" id="gr-save" data-i18n="download"></button>
+        <button type="button" class="btn quiet g-leave" data-i18n="leave"></button>
+      </div>
+    </section>
+
+    <section class="screen screen-gover" data-screen="gover" hidden>
+      <h1 class="title" tabindex="-1" data-i18n="ranking"></h1>
+      <p class="g-meta" id="go-winner"></p>
+      <ol class="g-ranks" id="go-ranks"></ol>
+      <div class="dock">
+        <p class="votes" id="go-votes" hidden></p>
+        <div class="actions actions-next">
+          <button type="button" class="btn big primary" id="go-rematch" data-i18n="rematch"></button>
+          <button type="button" class="btn big quiet" id="go-next" data-i18n="next"></button>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn quiet" id="go-save" data-i18n="saveLast"></button>
+          <button type="button" class="btn quiet" id="go-home" data-i18n="home"></button>
         </div>
       </div>
     </section>

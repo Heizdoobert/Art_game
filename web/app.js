@@ -4,6 +4,7 @@ import { LAYOUTS } from '../shared/layouts.js';
 import { COLORS, BRUSHES } from '../shared/palette.js';
 import { isRoomCode, isRoundId } from '../shared/protocol.js';
 import { createPad } from './draw.js';
+import { createGuess } from './guess.js';
 import { say, t, lang, setLang, translate } from './i18n.js';
 import { HOME, ONLINE, SOLO, api, createNet } from './net.js';
 import { createPictureView } from './picture.js';
@@ -14,6 +15,9 @@ const secondsUntil = (at) => Math.max(0, Math.ceil((at - net.now()) / 1000));
 
 // Người chơi đang muốn gì; dùng khi nối lại. null | {queue} | {create} | {code}
 let intent = null;
+let mode = 'puzzle'; // chế độ chọn ở trang đầu
+let roomMode = 'puzzle'; // chế độ của phòng đang chờ
+const modeField = (m) => (m === 'guess' ? { mode: m } : {}); // thiếu `mode` là ghép tranh
 let screen = 'loading';
 let search = null; // message `searching`
 let matched = null;
@@ -58,6 +62,7 @@ function show(name) {
   document.body.dataset.screen = name;
   for (const el of document.querySelectorAll('.screen')) el.hidden = el.dataset.screen !== name;
   if (name !== 'draw') destroyPad();
+  if (name !== 'draw' && !name.startsWith('g')) guess.reset();
   const heading = $(`.screen-${name} h1`);
   heading?.focus({ preventScroll: true });
   $(`.screen-${name}`).scrollTop = 0;
@@ -75,8 +80,9 @@ function goHome(key, options) {
   if (key) notify(key, options);
 }
 
-function seats(list, count, me = 0) {
-  list.replaceChildren(...Array.from({ length: 4 }, (_, i) => {
+function seats(list, count, me = 0, total = 4) {
+  list.dataset.total = total;
+  list.replaceChildren(...Array.from({ length: total }, (_, i) => {
     const li = make('li');
     Object.assign(li.dataset, { seat: i, state: i >= count ? 'empty' : i === me ? 'you' : 'filled' });
     li.append(make('i', { className: 'avatar' }), make('span'));
@@ -133,6 +139,29 @@ function buildTools() {
   });
 }
 
+// Khung vẽ cho một vòng; còn giữ đúng vòng đó thì bản trong bộ nhớ là bản đúng.
+function mountPad(id, layout, ops) {
+  if (pad && padRound === id) {
+    pad.sync();
+    return true;
+  }
+  destroyPad();
+  locked = false;
+  padRound = id;
+  pad = createPad($('#pad'), {
+    layout,
+    onSend: (msg) => {
+      net.send({ ...msg, round: padRound });
+      queueMicrotask(() => pad && checkLimit());
+    },
+  });
+  pad.load(ops ?? []);
+  pad.setColor(Number($('input[name=color]:checked').value));
+  pad.setBrush(Number($('input[name=brush]:checked').value));
+  checkLimit();
+  return false;
+}
+
 function lockPad() {
   if (!pad || locked) return;
   locked = true;
@@ -185,6 +214,7 @@ function onRound(m) {
   }
   show('draw');
   const root = $('.screen-draw');
+  delete root.dataset.game;
   Object.assign(root.dataset, { layout, seat, partner: m.partner });
   const rect = LAYOUTS[layout].pieces[seat];
   const cv = $('.cv');
@@ -203,24 +233,10 @@ function onRound(m) {
     else if (m.partner !== 'live') cell.dataset.status = m.partner;
     return cell;
   }));
+  mountPad(m.round, layout, m.ops);
   if (held) {
-    pad.sync(); // trang còn giữ nét: bản trong bộ nhớ là bản đúng
     if (locked) net.send({ t: 'draw.final', round: m.round });
-  } else {
-    padRound = m.round;
-    pad = createPad($('#pad'), {
-      layout,
-      onSend: (msg) => {
-        net.send({ ...msg, round: padRound });
-        queueMicrotask(() => pad && checkLimit());
-      },
-    });
-    pad.load(m.ops ?? []);
-    pad.setColor(Number($('input[name=color]:checked').value));
-    pad.setBrush(Number($('input[name=brush]:checked').value));
-    checkLimit();
-    announce(t('roundStart', { prompt: m.prompt[lang], pos: `@pos.${layout}.${seat}` }));
-  }
+  } else announce(t('roundStart', { prompt: m.prompt[lang], pos: `@pos.${layout}.${seat}` }));
   renderPhase();
   clearTimeout(finalTimer);
   if (!locked) finalTimer = setTimeout(lockPad, Math.max(0, m.endsAt - net.now()));
@@ -312,34 +328,38 @@ const handlers = {
   welcome({ state }) {
     $('.net').hidden = true;
     if (state !== 'idle') return; // server gửi tiếp message của trạng thái đó
-    if (intent?.queue) net.send({ t: 'queue.join' });
-    else if (intent?.create) net.send({ t: 'room.create' });
+    if (intent?.queue) net.send({ t: 'queue.join', ...modeField(intent.mode) });
+    else if (intent?.create) net.send({ t: 'room.create', ...modeField(intent.mode) });
     else if (intent?.code) net.send({ t: 'room.join', code: intent.code });
     else if (screen === 'reveal') {
       inRoom = false;
       renderRematch();
-    } else if (screen === 'draw' || screen === 'countdown' || screen === 'lobby') goHome('lost', { tone: 'error' });
+    } else if (screen === 'gover') guess.noRematch();
+    else if (['draw', 'countdown', 'lobby', 'gpick', 'gwatch', 'gresult'].includes(screen)) goHome('lost', { tone: 'error' });
     else if (screen === 'search') goHome();
     else {
       show('home');
       // Từ trang GitHub Pages sang: bắt đầu luôn việc người chơi vừa chọn ở đó.
-      const wanted = { '#play': '#play', '#invite': '#invite' }[location.hash];
+      const wanted = /^#(play|invite)(-guess)?$/.exec(location.hash);
       if (!SOLO && wanted) {
         history.replaceState(null, '', location.pathname + location.search);
-        $(wanted).click();
+        setMode(wanted[2] ? 'guess' : 'puzzle');
+        $(`#${wanted[1]}`).click();
       }
     }
   },
 
   searching(m) {
     search = m;
-    intent = { queue: true };
+    roomMode = m.mode ?? 'puzzle';
+    intent = { queue: true, mode: roomMode };
     inRoom = false;
     setPath('/');
     const entering = screen !== 'search';
     show('search');
+    say($('#search-title'), roomMode === 'guess' ? 'searchingGuess' : 'searching');
     tick();
-    if (entering) announce(`${t('searching')}. ${$('#saved-note').textContent}`);
+    if (entering) announce(`${$('#search-title').textContent}. ${$('#saved-note').textContent}`);
   },
 
   matched(m) {
@@ -347,7 +367,7 @@ const handlers = {
     intent = null;
     inRoom = true;
     say($('#found'), 'found', { count: m.count });
-    seats($('.screen-countdown .seats'), m.count);
+    seats($('.screen-countdown .seats'), m.count, 0, m.count > 4 ? 8 : 4);
     const entering = screen !== 'countdown';
     if (entering) clearNotice();
     show('countdown');
@@ -360,16 +380,17 @@ const handlers = {
     lobby = m;
     intent = { code: m.code };
     inRoom = true;
+    const guessing = (m.mode ?? 'puzzle') === 'guess';
     setPath(`/r/${m.code}`);
     $('.code').textContent = m.code;
     $('#room-link').value = `${location.origin}/r/${m.code}`;
-    seats($('.screen-lobby .seats'), m.count, m.isHost ? 0 : -1);
-    say($('#lobby-count'), 'lobbyCount', { count: m.count });
-    say($('#lobby-role'), m.isHost ? 'lobbyHost' : 'lobbyGuest');
+    seats($('.screen-lobby .seats'), m.count, m.isHost ? 0 : -1, guessing ? 8 : 4);
+    say($('#lobby-count'), guessing ? 'lobbyCountGuess' : 'lobbyCount', { count: m.count });
+    say($('#lobby-role'), m.isHost ? (guessing ? 'lobbyHostGuess' : 'lobbyHost') : 'lobbyGuest');
     $('#start').hidden = !m.isHost;
     $('#start').disabled = m.count < 2;
     if (screen !== 'lobby') clearNotice();
-    else if (before !== m.count) announce(t('lobbyCount', { count: m.count }));
+    else if (before !== m.count) announce($('#lobby-count').textContent);
     show('lobby');
     tick();
   },
@@ -378,7 +399,20 @@ const handlers = {
   peers: onPeers,
   reveal: onReveal,
 
+  'guess.state'(m) {
+    round = null;
+    intent = null;
+    inRoom = true;
+    guess.state(m);
+  },
+  'guess.players': (m) => guess.players(m),
+  'guess.set': (m) => guess.set(m),
+  'guess.trim': (m) => guess.trim(m),
+  'guess.sync': (m) => guess.sync(m),
+  'guess.said': (m) => guess.said(m),
+
   rematch(m) {
+    if (guess.phase) return guess.rematch(m);
     const first = !rematch;
     rematch = m.votes ? m : null;
     renderRematch();
@@ -403,7 +437,12 @@ const handlers = {
       renderRematch();
       return notify(key);
     }
-    const link = reason === 'rematch_missed' && picture.round ? `/p/${picture.round}${location.search}` : null;
+    if (screen === 'gover' && (reason === 'rematch_failed' || reason === 'expired')) {
+      inRoom = false;
+      guess.noRematch();
+      return notify(key);
+    }
+    const link = reason === 'rematch_missed' && !guess.phase && picture.round ? `/p/${picture.round}${location.search}` : null;
     goHome(key, { link });
   },
 
@@ -427,13 +466,32 @@ const net = createNet({
   },
 });
 
+const guess = createGuess({
+  net,
+  show,
+  screen: () => screen,
+  notify,
+  announce,
+  clearNotice,
+  mountPad,
+  lockPad: () => pad?.lock(),
+  goHome,
+  findNext: () => {
+    setPath('/');
+    show('loading');
+    start({ queue: true, mode: 'guess' }, { t: 'queue.join', mode: 'guess' });
+  },
+});
+
 // --- Đồng hồ ---
 
 function tick() {
+  guess.tick();
   if (screen === 'search' && search) {
     say($('#waited'), 'waitedFor', { s: Math.max(0, Math.floor((net.now() - search.since) / 1000)) });
     const { savedAt } = search;
-    if (savedAt === null) say($('#saved-note'), 'noSaved');
+    if (roomMode === 'guess') say($('#saved-note'), 'needTwo');
+    else if (savedAt === null) say($('#saved-note'), 'noSaved');
     else {
       const s = Math.min(SAVED_HALF_AFTER_MS / 1000, secondsUntil(savedAt));
       say($('#saved-note'), s ? 'savedSoon' : 'savedNow', { s });
@@ -443,7 +501,7 @@ function tick() {
   } else if (screen === 'lobby' && lobby) {
     const s = secondsUntil(lobby.expiresAt);
     say($('#lobby-expires'), 'lobbyExpires', { time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` });
-  } else if (screen === 'draw' && round) {
+  } else if (screen === 'draw' && round && !guess.phase) {
     const s = secondsUntil(round.endsAt);
     $('.timer-value').textContent = s;
     $('.timer').toggleAttribute('data-low', s <= 10);
@@ -463,8 +521,17 @@ function start(next, msg) {
   net.send(msg);
 }
 
-$('#play').onclick = () => start({ queue: true }, { t: 'queue.join' });
-$('#invite').onclick = () => start({ create: true }, { t: 'room.create' });
+$('#play').onclick = () => start({ queue: true, mode }, { t: 'queue.join', ...modeField(mode) });
+$('#invite').onclick = () => start({ create: true, mode }, { t: 'room.create', ...modeField(mode) });
+
+function setMode(next) {
+  mode = next === 'guess' ? 'guess' : 'puzzle';
+  $(`input[name=mode][value=${mode}]`).checked = true;
+  say($('#play'), mode === 'guess' ? 'playGuess' : SOLO && !ONLINE ? 'playSolo' : 'play');
+  if (SOLO && ONLINE) $('#solo').hidden = mode === 'guess';
+  try { localStorage.setItem('mode', mode); } catch { /* chế độ riêng tư */ }
+}
+$('#modes').onchange = (e) => setMode(e.target.value);
 $('#cancel').onclick = () => {
   intent = null;
   net.send({ t: 'queue.leave' });
@@ -488,7 +555,7 @@ $('#next').onclick = () => {
   if (inRoom) net.send({ t: 'room.leave' });
   inRoom = false;
   setPath('/');
-  start({ queue: true }, { t: 'queue.join' });
+  start({ queue: true, mode: 'puzzle' }, { t: 'queue.join' });
 };
 $('#play-link').onclick = () => location.assign(HOME + location.search);
 $('#copy').onclick = async () => {
@@ -504,7 +571,8 @@ $('.notice-close').onclick = clearNotice;
 
 function renderLang() {
   for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
-  renderPrompt();
+  if (guess.phase) guess.render();
+  else renderPrompt();
   picture.renderPrompt();
 }
 
@@ -528,12 +596,17 @@ if (SOLO) {
 if (SOLO && ONLINE) {
   $('#solo').hidden = false;
   $('#solo').onclick = $('#play').onclick;
-  for (const id of ['#play', '#invite']) $(id).onclick = () => location.assign(`${ONLINE}/${location.search}${id}`);
+  for (const id of ['#play', '#invite']) $(id).onclick = () => location.assign(`${ONLINE}/${location.search}${id}${mode === 'guess' ? '-guess' : ''}`);
 } else if (SOLO) {
+  // Không có server thì không có chế độ Vẽ & đoán.
   $('#invite').hidden = true;
-  $('#play').dataset.i18n = 'playSolo';
-  $('[data-i18n=pitch]').dataset.i18n = 'pitchSolo';
+  $('#modes').hidden = true;
+  $('#pitch').hidden = false;
+  $('#pitch').dataset.i18n = 'pitchSolo';
 }
+let saved = null;
+try { saved = localStorage.getItem('mode'); } catch { /* chế độ riêng tư */ }
+setMode(SOLO && !ONLINE ? 'puzzle' : saved);
 translate();
 renderLang();
 setInterval(tick, 200);

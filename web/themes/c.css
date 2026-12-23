@@ -234,3 +234,19 @@ dialog::backdrop { background: rgb(12 59 46 / .7); }
 @keyframes frame-in { from { box-shadow: 0 0 0 0 var(--frame); } }
 .pic[data-stage=playing] .deco-2 { animation: eyes .25s calc(var(--reveal-delay) + var(--reveal-duration) + .15s) backwards; }
 @keyframes eyes { from { opacity: 0; } }
+
+/* Vẽ & đoán. Bốn chỗ sau dùng lại bốn khối, đổi màu. */
+[data-seat="4"] { --c: #B77BFF; --tile: url("/assets/c/tile-0.svg"); --eyes: url("/assets/c/eyes-0.svg"); --turn: 260deg; }
+[data-seat="5"] { --c: #2FC6C6; --tile: url("/assets/c/tile-1.svg"); --eyes: url("/assets/c/eyes-1.svg"); --turn: 320deg; }
+[data-seat="6"] { --c: #FF9D2E; --tile: url("/assets/c/tile-2.svg"); --eyes: url("/assets/c/eyes-2.svg"); --turn: 250deg; }
+[data-seat="7"] { --c: #FF7AC0; --tile: url("/assets/c/tile-3.svg"); --eyes: url("/assets/c/eyes-3.svg"); --turn: 270deg; }
+.seats li:is([data-seat="4"], [data-seat="5"], [data-seat="6"], [data-seat="7"]):not([data-state=empty]) .avatar { filter: hue-rotate(var(--turn)); }
+.seats[data-total="8"], .screen-lobby .seats[data-total="8"] { --t: min(60px, 8dvh); grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0; font-size: 12px; }
+.screen-gwatch, .screen-gresult { padding-bottom: 8px; }
+.screen-gwatch .stage, .screen-gresult .stage { --frame-width: 9px; }
+.screen-gwatch .prompt-box { text-align: left; }
+.screen-gwatch .g-leave { line-height: 1.2; }
+.g-ranks li, .g-players li { border-color: var(--frame); }
+.g-players li[data-me] { border-width: 3px; outline: 0; }
+.g-players li:not([data-me]) { border-color: transparent; }
+@media (max-height: 660px) { .screen-home .hero { --t: min(100px, 11dvh, 30vw); } .mode span { font-size: 12px; } }

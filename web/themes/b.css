@@ -202,3 +202,23 @@ html[lang=en][data-theme=b] .hero .tile[data-seat="3"]::after { content: "Your s
   [data-theme=b] .screen-draw :is(.brush, .tool) { min-height: 72px; font-size: 15px; flex-direction: column; }
   [data-theme=b] .screen-draw .draw-foot { padding: 12px 20px 20px; }
 }
+
+/* Vẽ & đoán */
+[data-theme=b] :is(.screen-gwatch, .screen-gresult) { padding: 0 0 6px; }
+[data-theme=b] .screen-gresult { padding-inline: 6px; }
+[data-theme=b] :is(.screen-gwatch > :is(.g-players, .g-feed, .g-form)) { padding-inline: 6px; }
+[data-theme=b] .g-players li, [data-theme=b] .g-ranks li { border-color: var(--frame); }
+[data-theme=b] .g-players li[data-me] { background: var(--selected); }
+[data-theme=b] .g-ranks li[data-me] { background: var(--selected); }
+[data-theme=b] .g-words .btn, [data-theme=b] .screen-gresult .g-answer .title { text-transform: uppercase; }
+[data-theme=b] .seats[data-total="8"] { grid-template-columns: 1fr 1fr; column-gap: 12px; font-size: 15px; }
+[data-theme=b] .seats[data-total="8"] li { flex-direction: row; min-height: 44px; gap: 6px; }
+[data-theme=b] .seats[data-total="8"] li::before { font-size: 24px; width: 16px; }
+[data-theme=b] .seats[data-total="8"] .avatar { width: 24px; height: 24px; font-size: 20px; line-height: 24px; }
+[data-theme=b] .screen-lobby:has([data-total="8"]) .title { font-size: 30px; }
+[data-theme=b] .screen-countdown .seats[data-total="8"] li { min-height: 40px; }
+@media (min-width: 900px) and (min-height: 480px) { [data-theme=b] .screen-gwatch { padding: 16px; } }
+@media (max-height: 720px) {
+  [data-theme=b] .screen-lobby .seats[data-total="8"] li { min-height: 34px; }
+  [data-theme=b] .screen.screen-lobby:has([data-total="8"]) { gap: 4px; padding-top: 4px; }
+}

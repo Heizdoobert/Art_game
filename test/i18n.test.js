@@ -24,6 +24,7 @@ test('mọi mã của giao thức đều có chữ', () => {
     ...ERROR_CODES.map((c) => `error.${c}`), 'error.network',
     ...IDLE_REASONS.map((r) => `idle.${r}`),
     ...PEER_STATUSES.map((s) => `status.${s}`),
+    ...['drawing', 'guessing', 'solved', 'offline', 'left'].map((s) => `gstatus.${s}`), // docs/guess-mode.md
     ...REPORT_REASONS.map((r) => `reason.${r}`),
     ...COLORS.slice(1).map((_, i) => `color.${i + 1}`),
     ...Object.entries(LAYOUTS).flatMap(([n, l]) => l.pieces.map((_, i) => `pos.${n}.${i}`)),
@@ -33,7 +34,7 @@ test('mọi mã của giao thức đều có chữ', () => {
 
 test('khóa dùng trong HTML và JS đều tồn tại', () => {
   const used = [...read('index.html').matchAll(/data-i18n(?:-label)?="([^"]+)"/g)].map((m) => m[1]);
-  for (const file of ['app.js', 'picture.js', 'reveal.js']) {
+  for (const file of ['app.js', 'guess.js', 'picture.js', 'reveal.js']) {
     used.push(...[...read(file).matchAll(/(?:\bt|notify|goHome|showMessage)\('([\w.]+)'/g)].map((m) => m[1]));
     used.push(...[...read(file).matchAll(/say\([^'\n]*'([a-zA-Z][\w.]*)'(?=[,)])/g)].map((m) => m[1]));
   }
@@ -44,12 +45,12 @@ test('HTML không có script hay style inline (CSP)', () => {
   const html = read('index.html');
   assert.doesNotMatch(html, /\sstyle=|<style|\son\w+=|https?:\/\//);
   assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)/);
-  for (const file of ['app.js', 'picture.js', 'reveal.js', 'i18n.js']) assert.doesNotMatch(read(file), /innerHTML|insertAdjacentHTML/);
+  for (const file of ['app.js', 'guess.js', 'picture.js', 'reveal.js', 'i18n.js']) assert.doesNotMatch(read(file), /innerHTML|insertAdjacentHTML/);
 });
 
 test('tên game một chỗ, tên theme không lộ ra người chơi', () => {
   assert.ok(read('index.html').includes(`<title>${GAME_NAME}</title>`));
-  for (const file of ['index.html', 'app.js', 'picture.js', 'i18n.js']) assert.doesNotMatch(read(file), /THEMES|Blinds Up|Paste Crew|Clack/);
+  for (const file of ['index.html', 'app.js', 'guess.js', 'picture.js', 'i18n.js']) assert.doesNotMatch(read(file), /THEMES|Blinds Up|Paste Crew|Clack/);
 });
 
 test('ngôn ngữ mặc định và chữ lồng nhau', () => {

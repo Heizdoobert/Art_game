@@ -71,6 +71,94 @@ body[data-screen=home] .topbar .brand { visibility: hidden; }
 .copy-row label { flex: 1; min-width: 0; }
 .count { font-size: 2rem; font-weight: 700; text-align: center; }
 
+/* Chọn chế độ: hai thẻ radio, thẻ đang chọn đảo màu và có dấu tick. */
+.modes { display: flex; flex-direction: column; gap: 6px; }
+.mode { position: relative; display: block; min-height: 48px; padding: 4px 10px 4px 36px; border: 2px solid currentColor; border-radius: var(--radius); cursor: pointer; line-height: 1.3; text-align: left; }
+.mode input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.mode b { display: block; }
+.mode span { display: block; font-size: 13px; }
+.mode::before { content: ""; position: absolute; left: 10px; top: calc(50% - 9px); width: 18px; height: 18px; border: 2px solid currentColor; border-radius: 50%; }
+.mode:has(input:checked) { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+.mode:has(input:checked)::before { content: "\2713"; font: 900 12px/14px system-ui, sans-serif; text-align: center; }
+/* Phòng 8 người: ghế nhỏ, bốn cột. */
+.seats[data-total="8"] { grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 12px; }
+.seats[data-total="8"] .avatar { width: 40px; height: 40px; }
+@media (max-height: 720px) { .screen-lobby:has([data-total="8"]) { gap: 6px; } .screen-lobby:has([data-total="8"]) .note p + p + p { display: none; } }
+
+/* Vẽ & đoán. Màu và hình của từng chỗ ngồi: không bao giờ chỉ dựa vào màu, luôn kèm số. */
+[data-mark="0"] { --mark: #c4161c; --shape: circle(50%); }
+[data-mark="1"] { --mark: #2142a8; --shape: inset(6%); }
+[data-mark="2"] { --mark: #00795a; --shape: polygon(50% 0, 100% 92%, 0 92%); }
+[data-mark="3"] { --mark: #a85200; --shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+[data-mark="4"] { --mark: #7a1fa2; --shape: polygon(50% 0, 63% 33%, 100% 36%, 72% 60%, 82% 98%, 50% 77%, 18% 98%, 28% 60%, 0 36%, 37% 33%); }
+[data-mark="5"] { --mark: #00707a; --shape: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+[data-mark="6"] { --mark: #4e2e10; --shape: polygon(34% 0, 66% 0, 66% 34%, 100% 34%, 100% 66%, 66% 66%, 66% 100%, 34% 100%, 34% 66%, 0 66%, 0 34%, 34% 34%); }
+[data-mark="7"] { --mark: #16181a; --shape: polygon(0 8%, 100% 8%, 50% 100%); }
+.badge { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 1px solid #16181a; }
+.badge::after { content: ""; width: 12px; height: 12px; background: var(--mark); clip-path: var(--shape); }
+.g-meta { text-align: center; font-weight: 700; }
+.g-meta .timer { display: inline-block; font-size: 20px; min-width: 0; padding: 0 8px; margin-left: 8px; }
+.g-meta .timer small { display: inline; }
+.g-players { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 12px; line-height: 1.25; }
+.g-players li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 4px; padding: 2px 4px; background: var(--surface); color: var(--on-surface); border: 2px solid transparent; border-radius: var(--radius); }
+.g-players li > span { grid-column: 1 / -1; }
+.g-players li[data-me] { border-color: var(--frame); outline: 1px solid var(--on-surface); outline-offset: -3px; }
+.g-players li[data-status=left], .g-players li[data-status=offline] { font-style: italic; border-style: dashed; border-color: currentColor; }
+.g-players li[data-status=solved] > span { font-weight: 800; }
+.g-words { display: flex; flex-direction: column; gap: 10px; }
+.screen-gpick .g-players { margin-block: auto; }
+.screen-gwatch, .screen-gresult { gap: 4px; padding: 4px 4px 6px; overflow: hidden; max-width: 640px; }
+.screen-gwatch .stage, .screen-gresult .stage { --ratio: 1; }
+.screen-gwatch canvas, .screen-gresult canvas { cursor: default; }
+.screen-gwatch .g-leave { min-height: 44px; padding-inline: 8px; font-size: 13px; max-width: 84px; }
+.screen-gwatch #g-mask { font-size: 20px; line-height: 1.2; white-space: pre-wrap; }
+.screen-gwatch #g-mask.long { font-size: 15px; }
+.screen-gwatch #g-mask small { display: block; font-size: 13px; }
+.g-sub { font-size: 12px; font-weight: 700; }
+.g-feed { height: 66px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; overflow: hidden; font-size: 14px; line-height: 20px; }
+.g-feed li { display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--surface); color: var(--on-surface); border-radius: var(--radius); }
+.g-feed li span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.g-feed li[data-result=right], .g-feed li[data-result=close] { font-weight: 800; }
+.g-feed .badge { width: 18px; height: 18px; }
+.g-form { display: flex; gap: 6px; }
+.g-form input { flex: 1; min-width: 0; min-height: 48px; font-size: 18px; }
+.g-form input:disabled { opacity: .75; }
+.g-form .btn { min-width: 64px; }
+.screen-gresult .g-answer { text-align: center; padding-block: 4px; }
+.screen-gresult .g-answer .title { font-size: 24px; }
+.g-ranks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.g-ranks li { display: flex; align-items: center; gap: 6px; min-height: 50px; padding: 1px 8px; background: var(--surface); color: var(--on-surface); border: 2px solid var(--frame); border-radius: var(--radius); }
+.g-ranks em { font-style: normal; font-weight: 900; font-size: 1.3rem; min-width: 1.2em; }
+.g-ranks span { margin-left: auto; font-weight: 700; font-size: .875rem; }
+.g-ranks li[data-me] { border-width: 4px; }
+.g-ranks .gblock { order: 1; }
+.gblock { min-height: 44px; font-size: 12px; max-width: 120px; padding: 2px 6px; line-height: 1.2; }
+.g-ranks .gblock { box-shadow: none; }
+.screen-gover { gap: 8px; }
+/* Người vẽ dùng màn vẽ của ghép tranh, bỏ sơ đồ mảnh, nút "vẽ xong" và gợi ý cạnh. */
+.screen-draw[data-game=guess] :is(.map-box, #done, .hint) { display: none; }
+.screen-draw[data-game=guess] .draw-head { grid-template-columns: auto minmax(0, 1fr); }
+.screen-draw[data-game=guess] .peers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; font-size: 11px; line-height: 1.2; }
+.screen-draw[data-game=guess] .peers li { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 3px; white-space: normal; text-align: center; }
+.screen-draw[data-game=guess] .peers .badge { width: 14px; height: 14px; }
+.screen-draw[data-game=guess] .peers .badge::after { width: 9px; height: 9px; }
+.screen-draw[data-game=guess] .peers span { flex-basis: 100%; }
+
+/* Bàn phím đang mở: chỉ còn đầu trang gọn, tranh, câu đoán mới nhất và ô nhập. */
+body[data-screen=gwatch] .app { height: var(--vvh, 100dvh); }
+body[data-short] :is(.topbar, .g-players, .g-sub, .timer small, #g-mask small) { display: none; }
+body[data-short] .screen-gwatch .g-feed { height: 20px; }
+body[data-short] .screen-gwatch .timer { font-size: 24px; }
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .screen-gwatch { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 12px; padding: 16px; }
+  .screen-gwatch .draw-head { grid-area: 1 / 2; }
+  .screen-gwatch .stage { grid-area: 1 / 1 / 5 / 2; }
+  .screen-gwatch .g-players { grid-area: 2 / 2; }
+  .screen-gwatch .g-feed { grid-area: 3 / 2; height: auto; align-self: end; }
+  .screen-gwatch .g-form { grid-area: 4 / 2; }
+}
+
 /* Màn vẽ: khung co lại cho vừa, không cuộn. */
 .screen-draw { gap: 4px; padding: 4px 4px 6px; overflow: hidden; max-width: 640px; }
 .draw-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
@@ -171,4 +259,13 @@ dialog h2 { font-size: 1.2rem; margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Đặt cuối file để thắng các quy tắc chung phía trên. */
+.g-ranks:has(li:nth-child(5)) { display: grid; grid-template-columns: 1fr 1fr; }
+.g-ranks:has(li:nth-child(5)) li { flex-wrap: wrap; row-gap: 0; }
+@media (max-height: 720px) {
+  .screen.screen-lobby:has([data-total="8"]) { gap: 4px; }
+  .screen-lobby:has([data-total="8"]) .note { padding-block: 4px; font-size: 14px; }
+  .screen-lobby:has([data-total="8"]) .note p + p { margin-top: 0; }
 }
