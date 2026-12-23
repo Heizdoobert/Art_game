@@ -110,7 +110,7 @@ for (const n of [2, 3, 4]) {
   test(`phòng ${n}: đếm ngược 3s, vẽ 40s, đóng 1.5s, reveal, hết hạn`, () => {
     const w = queued(n);
     assert.equal(w.room.state, 'starting');
-    for (const id of w.ids) assert.deepEqual(w.got(id), [{ t: 'matched', count: n, startsAt: T0 + COUNTDOWN_MS }]);
+    for (const id of w.ids) assert.deepEqual(w.got(id), [{ t: 'matched', mode: 'puzzle', count: n, startsAt: T0 + COUNTDOWN_MS }]);
     w.advance(COUNTDOWN_MS - 1);
     assert.equal(w.room.state, 'starting');
     w.advance(1);
@@ -703,7 +703,7 @@ test('phòng riêng: vào bằng mã, chỉ chủ phòng bắt đầu được, 
   const w = lobby(1);
   const [a] = w.ids;
   const b = w.store.createPlayer(T0).playerId;
-  assert.deepEqual(w.last(a), { t: 'lobby', code: CODE, count: 1, isHost: true, expiresAt: T0 + LOBBY_TTL_MS });
+  assert.deepEqual(w.last(a), { t: 'lobby', mode: 'puzzle', code: CODE, count: 1, isHost: true, expiresAt: T0 + LOBBY_TTL_MS });
   w.say(a, 'room.start');
   assert.deepEqual(w.last(a), { t: 'error', code: 'wrong_state' });
   assert.equal(w.room.join(b), true);
@@ -730,7 +730,7 @@ test('phòng riêng: đủ 4 tự chạy; chủ rời hoặc mất kết nối t
   assert.equal(w.room.state, 'lobby');
   const d = w.store.createPlayer(T0).playerId;
   assert.equal(w.room.join(d), true);
-  assert.deepEqual(w.last(d), { t: 'matched', count: 4, startsAt: w.time + COUNTDOWN_MS });
+  assert.deepEqual(w.last(d), { t: 'matched', mode: 'puzzle', count: 4, startsAt: w.time + COUNTDOWN_MS });
 });
 
 test('phòng riêng: người mất kết nối nhường chỗ khi phòng đầy, không bao giờ quá 4 người', () => {
@@ -763,7 +763,7 @@ test('phòng riêng: hết đếm ngược còn 1 thì về sảnh, vẫn giữ 
   w.room.detach(b);
   w.advance(COUNTDOWN_MS);
   assert.equal(w.room.state, 'lobby');
-  assert.deepEqual(w.last(a), { t: 'lobby', code: CODE, count: 1, isHost: true, expiresAt: T0 + LOBBY_TTL_MS });
+  assert.deepEqual(w.last(a), { t: 'lobby', mode: 'puzzle', code: CODE, count: 1, isHost: true, expiresAt: T0 + LOBBY_TTL_MS });
   assert.equal(w.room.join(b), true); // mở lại link khi vẫn còn chỗ
   assert.equal(w.last(b).count, 2);
   w.advance(LOBBY_TTL_MS - 60_000 - COUNTDOWN_MS - 1);

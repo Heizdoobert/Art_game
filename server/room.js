@@ -1,106 +1,28 @@
-// Một phòng: sảnh riêng, đếm ngược, vòng vẽ, reveal, rematch. Không có socket hay HTTP.
+// Phòng ghép tranh: vòng vẽ và reveal. Sảnh, đếm ngược, rematch nằm ở party.js. Không có socket hay HTTP.
 //
-// deps: { store, prompts, now, setTimeout, clearTimeout, random, randomBytes, và:
-//   send(id, msg)      gửi tới socket hiện tại của người chơi
-//   onExit(id, since)  người này không còn thuộc phòng; có `since` thì đưa lại vào hàng đợi với mốc chờ đó
-//   onClose()          phòng đã hết người và không còn timer; luôn đến sau onExit cuối cùng
-//   onError(err) }     lỗi store; phòng vẫn chạy tiếp
+// deps: như party.js, thêm { prompts, random, randomBytes }.
 // Tạo phòng:  ghép ngẫu nhiên { players: [{id, since}] }, một mình { players: [{id}], half } với half từ
-//   store.chooseHalf, phòng riêng { players: [{id}], code }. Người chơi ban đầu coi như đang kết nối.
-import {
-  COUNTDOWN_MS, DRAW_MS, LATE_MS, LOBBY_TTL_MS, OFFLINE_DONE_WAIT_MS, REMATCH_MS, REVEAL_KEEP_MS,
-} from '../shared/config.js';
+//   store.chooseHalf, phòng riêng { players: [{id}], code }.
+import { DRAW_MS, LATE_MS, OFFLINE_DONE_WAIT_MS } from '../shared/config.js';
 import { cleanOps, setOp } from '../shared/ops.js';
+import { createParty, shuffle } from './party.js';
 
-const MAX_PLAYERS = 4;
-
-export function createRoom(deps, { players, code = null, half: savedHalf = null }) {
-  const { store, prompts, now, send, onExit, onClose, onError, random, randomBytes } = deps;
-  // Người còn thuộc phòng, theo thứ tự vào: id -> { id, since, online, offlineAt, left, seat, voted }
-  const members = new Map();
+export function createRoom(deps, { players, code, half: savedHalf = null }) {
+  const { store, prompts, now, random, randomBytes } = deps;
   const half = savedHalf && { ...savedHalf };
   const usedPrompts = new Set();
-  let state;
-  let timer; // mốc kế tiếp của trạng thái hiện tại
   let doneTimer; // đợi người mất kết nối khi xét `done`
-  let expiresAt; // sảnh riêng
   let startsAt, endsAt;
-  let roundId = null; // khác null: phòng đã chơi ít nhất một vòng
+  let roundId = null;
   let layout, prompt;
   let seats = []; // theo seat: { player, ops, done, final, kind }; player null là nửa đã lưu
   let saved = false;
-  let revealUntil;
-  let voteDeadline = null;
 
-  const all = () => [...members.values()];
-  const online = () => all().filter((p) => p.online);
-  const tell = (p, msg) => { if (p.online) send(p.id, msg); };
-  const tellAll = (msg) => all().forEach((p) => tell(p, msg));
-  const arm = (fn, ms) => {
-    deps.clearTimeout(timer);
-    timer = deps.setTimeout(fn, Math.max(0, ms));
-  };
-  const tryStore = (fn, fallback) => {
-    try { return fn(); } catch (e) { onError(e); return fallback; }
-  };
-  // Không hỏi được store thì coi như có chặn.
-  const isBlocked = (a, b) => tryStore(() => store.isBlocked(a, b), true);
-
-  const add = ({ id, since }) => members.set(id, { id, since, online: true, left: false, voted: false });
-
-  // Đưa một người ra khỏi phòng. Có `since` thì họ về hàng đợi, không phải về trang đầu.
-  function drop(p, reason, since) {
-    members.delete(p.id);
-    p.left = true;
-    if (since === undefined) tell(p, { t: 'idle', reason });
-    onExit(p.id, since);
-    if (members.size) return;
-    deps.clearTimeout(timer);
-    deps.clearTimeout(doneTimer);
-    state = 'closed';
-    onClose();
-  }
-  const expire = () => all().forEach((p) => drop(p, 'expired'));
-
-  // --- Sảnh riêng ---
-
-  // Chủ phòng là người vào sớm nhất đang kết nối.
-  const host = () => online()[0];
-  const tellLobby = (p) =>
-    tell(p, { t: 'lobby', code, count: online().length, isHost: p === host(), expiresAt });
-
-  function openLobby() {
-    state = 'lobby';
-    arm(expire, expiresAt - now());
-    all().forEach(tellLobby);
-  }
-
-  function lobbyChanged() {
-    all().forEach(tellLobby);
-    if (online().length === MAX_PLAYERS) countdown();
-  }
-
-  // --- Đếm ngược và chốt danh sách ---
-
-  const matched = () => ({ t: 'matched', count: members.size, startsAt });
-
-  function countdown() {
-    state = 'starting';
-    startsAt = now() + COUNTDOWN_MS;
-    arm(lock, COUNTDOWN_MS);
-    tellAll(matched());
-  }
-
-  function lock() {
-    const here = online();
-    if (here.length < 2 && code && !roundId) return openLobby();
-    all().filter((p) => !p.online).forEach((p) => drop(p));
-    if (here.length >= 2) return startRound(here);
-    for (const p of here) {
-      if (roundId) drop(p, 'rematch_failed');
-      else drop(p, null, p.since);
-    }
-  }
+  const party = createParty(deps, { players, code }, {
+    mode: 'puzzle', max: 4, last: 'reveal', start: startRound, resend, changed, act,
+    closed: () => deps.clearTimeout(doneTimer),
+  });
+  const { all, tell, tellAll, arm, tryStore } = party;
 
   // --- Vòng vẽ ---
 
@@ -114,11 +36,7 @@ export function createRoom(deps, { players, code = null, half: savedHalf = null 
 
   function pickSeats(here) {
     if (half) return half.side === 0 ? [null, here[0]] : [here[0], null];
-    const order = [...here];
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
-    }
+    const order = shuffle(here, random);
     // Rematch: không ai giữ nguyên seat cũ. Seat cũ không trùng nhau nên đổi với người kế bên là đủ.
     order.forEach((_, i) => {
       const j = (i + 1) % order.length;
@@ -132,12 +50,12 @@ export function createRoom(deps, { players, code = null, half: savedHalf = null 
     prompt = pickPrompt();
     usedPrompts.add(prompt.id);
     seats = pickSeats(here).map((player) => ({ player, ops: player ? [] : half.ops, done: false, final: false }));
-    seats.forEach((s, i) => { if (s.player) Object.assign(s.player, { seat: i, voted: false }); });
+    seats.forEach((s, i) => { if (s.player) s.player.seat = i; });
     roundId = randomBytes(16).toString('base64url');
     saved = false;
     startsAt = now();
     endsAt = startsAt + DRAW_MS;
-    state = 'drawing';
+    party.state = 'drawing';
     arm(closeDrawing, DRAW_MS);
     all().forEach((p) => tell(p, roundMessage(p)));
     tellAll(peers());
@@ -162,7 +80,7 @@ export function createRoom(deps, { players, code = null, half: savedHalf = null 
   // Reveal sớm khi mọi người đang kết nối đều xong; người mất kết nối được đợi có hạn.
   function checkDone() {
     deps.clearTimeout(doneTimer);
-    if (state !== 'drawing' || !active().some((s) => s.done)) return;
+    if (party.state !== 'drawing' || !active().some((s) => s.done)) return;
     const pending = active().filter((s) => !s.done).map((s) => s.player);
     if (pending.some((p) => p.online)) return;
     const wait = Math.max(0, ...pending.map((p) => p.offlineAt + OFFLINE_DONE_WAIT_MS - now()));
@@ -171,17 +89,17 @@ export function createRoom(deps, { players, code = null, half: savedHalf = null 
   }
 
   function closeDrawing() {
-    state = 'closing';
+    party.state = 'closing';
     arm(reveal, endsAt + LATE_MS + 1 - now()); // +1: nét đến đúng mốc vẫn được nhận
     checkFinal();
   }
 
   function checkFinal() {
-    if (state === 'closing' && active().every((s) => s.final)) reveal();
+    if (party.state === 'closing' && active().every((s) => s.final)) reveal();
   }
 
   function draw(p, m) {
-    if ((state !== 'drawing' && state !== 'closing') || now() > endsAt + LATE_MS) return;
+    if ((party.state !== 'drawing' && party.state !== 'closing') || now() > endsAt + LATE_MS) return;
     const s = seats[p.seat];
     if (m.t === 'draw.final') {
       s.final = true;
@@ -197,7 +115,7 @@ export function createRoom(deps, { players, code = null, half: savedHalf = null 
 
   function reveal() {
     deps.clearTimeout(doneTimer);
-    state = 'reveal';
+    party.rest();
     // Chốt nhãn ngay lúc này: rời khi đang xem reveal không đổi mảnh thành 'left'.
     seats.forEach((s) => { if (s.player) s.kind = s.player.left ? 'left' : 'live'; });
     saved = tryStore(() => {
@@ -212,8 +130,6 @@ export function createRoom(deps, { players, code = null, half: savedHalf = null 
       return true;
     }, false);
     if (saved) seats = []; // từ đây đọc từ store, nên nét đã gỡ không còn bản nào trong RAM
-    revealUntil = now() + REVEAL_KEEP_MS;
-    arm(expire, REVEAL_KEEP_MS);
     all().forEach(tellReveal);
   }
 
@@ -230,155 +146,46 @@ export function createRoom(deps, { players, code = null, half: savedHalf = null 
     if (!p.online) return;
     // includeHidden: người trong phòng đã thấy tranh, bị báo cáo thì chỉ ẩn với bên ngoài.
     const pic = saved ? tryStore(() => store.getPicture(roundId, p.id, { includeHidden: true }), null) : unsavedPicture(p);
-    if (!pic) return drop(p, 'expired');
+    if (!pic) return party.drop(p, 'expired');
     const { promptId, ...rest } = pic;
     tell(p, { t: 'reveal', ...rest, prompt: promptText() });
   }
 
-  // --- Rematch ---
+  // --- Vào, ra, message ---
 
-  const votes = () => all().filter((p) => p.voted);
-  const rematchMessage = () => ({ t: 'rematch', votes: votes().length, of: members.size, deadline: voteDeadline });
-
-  function vote(p) {
-    if (p.voted) return;
-    p.voted = true;
-    if (voteDeadline === null) {
-      voteDeadline = now() + REMATCH_MS;
-      arm(settleVote, REMATCH_MS); // thay timer hết hạn reveal, endVote đặt lại
-    }
-    voteChanged();
+  function changed() {
+    if (party.state !== 'drawing' && party.state !== 'closing') return;
+    tellAll(peers());
+    checkDone();
+    checkFinal();
   }
 
-  function voteChanged() {
-    if (voteDeadline === null) return;
-    if (votes().length === members.size) return settleVote();
-    tellAll(rematchMessage());
-    if (!votes().length) endVote();
-  }
-
-  function endVote() {
-    voteDeadline = null;
-    arm(expire, revealUntil - now());
-  }
-
-  function settleVote() {
-    // Có thể vừa chặn nhau trong lúc xem reveal: ai dính chặn với người vào trước thì không chơi tiếp.
-    const group = [];
-    for (const p of votes()) if (!group.some((q) => isBlocked(p.id, q.id))) group.push(p);
-    if (group.length < 2) {
-      votes().forEach((p) => drop(p, 'rematch_failed'));
-      if (!members.size) return;
-      tellAll(rematchMessage());
-      return endVote();
-    }
-    voteDeadline = null;
-    all().filter((p) => !group.includes(p)).forEach((p) => drop(p, p.voted ? 'rematch_failed' : 'rematch_missed'));
-    countdown();
-  }
-
-  // --- Vào, ra ---
-
-  function leave(p) {
-    drop(p, 'cancelled');
-    if (state === 'lobby') lobbyChanged();
-    else if (state === 'starting') {
-      if (members.size < 2) lock();
-      else tellAll(matched());
-    } else if (state === 'drawing' || state === 'closing') {
-      tellAll(peers());
-      checkDone();
-      checkFinal();
-    } else if (state === 'reveal') voteChanged();
-  }
-
-  // Gửi lại toàn bộ trạng thái cho một người.
   function resend(p) {
-    if (state === 'lobby') tellLobby(p);
-    else if (state === 'starting') tell(p, matched());
-    else if (state === 'reveal') {
-      tellReveal(p);
-      if (voteDeadline !== null) tell(p, rematchMessage());
-    } else {
-      tell(p, { ...roundMessage(p), ops: seats[p.seat].ops });
-      tell(p, peers());
-    }
+    if (party.state === 'reveal') return tellReveal(p);
+    tell(p, { ...roundMessage(p), ops: seats[p.seat].ops });
+    tell(p, peers());
   }
 
-  function connection(id, isOnline) {
-    const p = members.get(id);
-    if (!p) return;
-    const changed = p.online !== isOnline;
-    p.online = isOnline;
-    if (!isOnline && changed) p.offlineAt = now();
-    if (isOnline) resend(p);
-    if (!changed) return;
-    if (state === 'lobby') lobbyChanged();
-    else if (state === 'drawing' || state === 'closing') {
+  function act(p, m) {
+    if (m.round !== roundId) return;
+    if (m.t.startsWith('guess.')) return false;
+    if (m.t === 'rematch') {
+      if (half) return false;
+      party.vote(p);
+    } else if (m.t === 'done') {
+      if (party.state !== 'drawing' || seats[p.seat].done === m.value) return;
+      seats[p.seat].done = m.value;
       tellAll(peers());
       checkDone();
-    }
+    } else draw(p, m);
   }
 
-  players.forEach(add);
   if (half) {
     half.partner = half.kind; // giữ nhãn lúc vẽ kể cả khi nửa bị gỡ giữa vòng
     startRound(all());
-  } else if (code) {
-    expiresAt = now() + LOBBY_TTL_MS;
-    openLobby();
-  } else countdown();
+  } else party.open();
 
-  return {
-    // Một giá trị trong STATES cho `welcome`; 'closed' khi phòng đã hết.
-    get state() { return state; },
-
-    // Socket (mới) của một thành viên đã sẵn sàng: gửi lại trạng thái. Gọi sau khi gửi `welcome`.
-    attach: (id) => connection(id, true),
-    // Socket HIỆN TẠI của thành viên đã đóng. Không gọi cho socket đã bị tab mới thay.
-    detach: (id) => connection(id, false),
-
-    // Vào phòng riêng bằng mã. false: trả room_unavailable, không nói lý do.
-    join(id) {
-      if (members.has(id)) {
-        connection(id, true);
-        return true;
-      }
-      if (state !== 'lobby' || all().some((p) => isBlocked(id, p.id))) return false;
-      if (members.size === MAX_PLAYERS) { // nhường chỗ của người đang mất kết nối
-        const gone = all().find((p) => !p.online);
-        if (!gone) return false;
-        drop(gone);
-      }
-      add({ id });
-      lobbyChanged();
-      return true;
-    },
-
-    // m đã qua parseClient. Sai round hoặc quá muộn thì bỏ, không báo lỗi.
-    message(id, m) {
-      const p = members.get(id);
-      if (!p) return;
-      const wrongState = () => tell(p, { t: 'error', code: 'wrong_state' });
-      if (m.t === 'room.leave' || m.t === 'queue.leave') return leave(p);
-      if (m.t === 'room.start') {
-        if (state === 'lobby' && p === host() && online().length >= 2) countdown();
-        else wrongState();
-        return;
-      }
-      if (m.round === undefined) return wrongState();
-      if (m.round !== roundId) return;
-      if (m.t === 'rematch') {
-        if (half) wrongState();
-        else if (state === 'reveal') vote(p);
-      } else if (m.t === 'done') {
-        if (state !== 'drawing' || seats[p.seat].done === m.value) return;
-        seats[p.seat].done = m.value;
-        tellAll(peers());
-        checkDone();
-      } else draw(p, m);
-    },
-
+  return Object.assign(party.room, {
     // Kết quả của store.removePiece; gọi cho mọi phòng, phòng không liên quan tự bỏ qua.
     pieceRemoved({ pictureIds, savedHalfId }) {
       const usesHalf = half !== null && half.savedHalfId === savedHalfId;
@@ -386,7 +193,7 @@ export function createRoom(deps, { players, code = null, half: savedHalf = null 
         Object.assign(half, { kind: 'removed', ops: [] });
         seats.forEach((s) => { if (!s.player) s.ops = []; });
       }
-      if (state === 'reveal' && (usesHalf || pictureIds.includes(roundId))) all().forEach(tellReveal);
+      if (party.state === 'reveal' && (usesHalf || pictureIds.includes(roundId))) all().forEach(tellReveal);
     },
-  };
+  });
 }

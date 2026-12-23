@@ -260,6 +260,11 @@ export function openStore(path, { random = Math.random, randomBytes = cryptoByte
       });
     },
 
+    // Vẽ & đoán không có tranh trong DB: phòng tự kiểm tra hai người đã chơi cùng nhau. Đã chặn rồi thì thôi.
+    blockPlayer(playerId, otherId) {
+      q('INSERT OR IGNORE INTO blocks (player_id, blocked_id) VALUES (?, ?)').run(playerId, otherId);
+    },
+
     // Ẩn ngay tranh, các nửa lưu từ nó và nửa bị báo cáo (trừ hình mẫu).
     report(pictureId, reporterId, seat, reason, now) {
       return tx(() => {

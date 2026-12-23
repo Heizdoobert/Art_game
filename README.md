@@ -1,12 +1,27 @@
 # Guess What
 
-**English:** Guess What is a web drawing party game for 2–4 people. Everyone draws one piece of the same picture in 40 seconds without seeing the others, then the pieces are joined. It needs a Node 24 server (one dependency, `ws`; SQLite via `node:sqlite`), so online play needs a server; a single-player build runs on GitHub Pages.
+**English:** Guess What is a web drawing party game for 2–4 people. Everyone draws one piece of the same picture in 40 seconds without seeing the others, then the pieces are joined. It needs a Node 24 server (one dependency, `ws`; SQLite via `node:sqlite`), so online play needs a server. A second mode, draw & guess (2–4 strangers or 2–8 friends), has one player draw while the others guess the word. A single-player build runs on GitHub Pages.
 
 ## Trò chơi
+
+Có hai chế độ, mỗi chế độ ghép người riêng.
+
+**Ghép tranh**
 
 - 2–4 người nhận cùng một đề. Mỗi người vẽ một mảnh trong 40 giây, không thấy mảnh của người khác. Hết giờ, hoặc khi mọi người bấm xong, các mảnh được ghép lại.
 - Chơi với người lạ, hoặc tạo phòng riêng và gửi mã hay link cho bạn bè.
 - Người chơi lẻ, chờ 12 giây không có ai, được ghép với một nửa tranh đã lưu. Nửa đó luôn có nhãn: của người chơi trước (chỉ khi tác giả đồng ý), hoặc hình mẫu của game.
+
+**Vẽ & đoán**
+
+- 2–4 người lạ, hoặc phòng riêng 2–8 người. Mỗi người vẽ một lượt; những người khác thấy nét ngay và gõ câu đoán.
+- Người vẽ có 10 giây chọn 1 trong 3 từ, rồi 60 giây để vẽ. Đoán bằng tiếng Việt hoặc tiếng Anh đều được, có dấu hay không cũng được.
+- Đoán đúng được 50–100 điểm, càng sớm càng nhiều. Người vẽ được tối đa 100 điểm, theo tỉ lệ người đoán đúng.
+- Câu đoán sai chỉ hiện chữ trong phòng riêng. Chữ của câu đúng, gần đúng hoặc có chứa đáp án không bao giờ hiện cho người khác.
+- Chặn được người cùng trận: hai bên không bị ghép với nhau nữa. Một mình thì chờ tiếp, chế độ này không có tranh lưu sẵn.
+
+**Chung**
+
 - Giao diện và đề bài có tiếng Việt và tiếng Anh.
 - Có ba giao diện, chọn ngẫu nhiên mỗi lần tải trang. Thêm `?theme=a`, `?theme=b` hoặc `?theme=c` để ép một giao diện.
 
@@ -53,9 +68,10 @@ Máy khác mở `http://<địa chỉ IP của máy chạy server>:3000`. Phải
 ```sh
 npm test
 node scripts/load.js 200
+node scripts/load.js 200 guess
 ```
 
-`load.js` tự chạy một server riêng với database tạm, cho 200 client giả chơi một vòng và in độ trễ. Đổi số để thử mức khác. Lệnh thoát với mã 1 nếu có lỗi.
+`load.js` tự chạy một server riêng với database tạm, cho 200 client giả chơi một vòng ghép tranh và in độ trễ. Thêm `guess` thì chơi trọn một trận Vẽ & đoán (khoảng một phút), `both` thì chia đôi cho hai chế độ. Đổi số để thử mức khác. Lệnh thoát với mã 1 nếu có lỗi.
 
 ## Docker
 
@@ -128,6 +144,8 @@ Không có tài khoản, không hỏi tên hay email. Trình duyệt giữ một
 | Tranh và nét vẽ (mã tranh, đề, thời điểm, ai vẽ mảnh nào) | Không hết hạn. Tác giả gỡ được mảnh của mình; người vận hành xóa được tranh (khi đó chỉ còn dòng thông tin, không còn nét) |
 | Nửa tranh đã lưu để ghép cho người chơi lẻ | Đến khi tác giả rút hoặc gỡ, hoặc người vận hành xóa |
 | Báo cáo (mảnh, lý do, thời điểm, người báo) | Hơn 90 ngày thì xóa. Tranh đang ẩn vẫn ẩn cho đến khi người vận hành xử lý |
+| Chặn người chơi (ai chặn ai) | Đến khi một trong hai người chơi bị xóa |
+| Chế độ Vẽ & đoán: từ, nét vẽ, câu đoán, điểm | Chỉ trong RAM đến khi phòng đóng, không ghi xuống database hay log. Chế độ này chỉ lưu việc chặn |
 | Địa chỉ IP | Chỉ trong RAM để giới hạn tần suất, không ghi xuống database hay log |
 
 Việc dọn dữ liệu cũ chạy lúc server khởi động và mỗi ngày một lần. Ai có link đều xem được tranh; không có trang liệt kê tranh. Ảnh người khác đã tải về thì không thu hồi được. Mất cookie thì không còn gỡ hay rút được.
@@ -140,7 +158,7 @@ Việc dọn dữ liệu cũ chạy lúc server khởi động và mỗi ngày m
 | `shared/` | Luật, giao thức và cách vẽ, dùng chung cho server và trình duyệt |
 | `web/` | Giao diện; `themes/` và `assets/` cho ba giao diện |
 | `pages/` | Phần thay kết nối server trong bản GitHub Pages |
-| `data/` | Đề bài song ngữ và các nửa tranh mẫu |
+| `data/` | Đề bài song ngữ, từ của chế độ Vẽ & đoán và các nửa tranh mẫu |
 | `scripts/` | Kiểm duyệt và thử tải |
 | `test/` | Test (`node --test`) |
 | `docs/` | Ghi chép thiết kế |

@@ -11,6 +11,7 @@ export const LIMITS = {
   api: { burst: 60, every: 500 }, // mỗi địa chỉ và mỗi người
   codes: { burst: 10, every: 6_000 }, // mỗi người
   addressCodes: { burst: 30, every: 2_000 }, // mỗi địa chỉ
+  guesses: { burst: 4, every: 700 }, // mỗi người, chế độ vẽ & đoán
   reports: { burst: 5, every: 12 * 60_000 }, // mỗi địa chỉ và mỗi người
   // Mỗi lần vào một vòng là một tranh được giữ mãi trong DB. Đủ cho 20 người cùng địa chỉ chơi liên tục.
   starts: { burst: 60, every: 2_500 }, // mỗi địa chỉ

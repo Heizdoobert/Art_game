@@ -1,5 +1,6 @@
-// node scripts/load.js [số client = 200]: server thật ở một thread riêng, giờ thật, DB tạm.
-// Mỗi client vẽ 5 giây rồi bấm xong. In độ trễ; có lỗi hoặc có người không xem được reveal thì exit 1.
+// node scripts/load.js [số client = 200] [puzzle | guess | both]: server thật ở một thread riêng, giờ thật, DB tạm.
+// puzzle (mặc định): mỗi client vẽ 5 giây rồi bấm xong. guess: chơi trọn trận, mỗi lượt vẽ 5 giây rồi mọi người đoán đúng.
+// both: chia đôi số client. In độ trễ; có lỗi hoặc có người không chơi được đến cuối thì exit 1.
 // Cũng là nơi giữ client và dữ liệu mẫu dùng chung cho test/server.test.js và test/sim.test.js.
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +21,10 @@ export const OPEN_LIMITS = {
 // 60 điểm mỗi nét, 3 nét: đủ nội dung để lưu nửa.
 export const strokes = (mark, n = 3) => Array.from({ length: n }, () => ({ c: 1, w: 1, p: Array(120).fill(mark) }));
 
+// Từ mẫu dài và lạ, nên thấy trong chuỗi là chắc chắn bị lộ.
+export const WORDS = Array.from('abcdefghijkl', (c) => (
+  { id: `w-${c}`, vi: `từ ${c.repeat(9)}`, en: `word ${c.repeat(9)}`, also: [`also ${c.repeat(9)}`] }));
+
 export function makeRoot() {
   const root = mkdtempSync(join(tmpdir(), 'art-game-'));
   for (const dir of ['web', 'data', 'server']) mkdirSync(join(root, dir));
@@ -27,6 +32,7 @@ export function makeRoot() {
   const prompts = [1, 2, 3].map((n) => ({ id: `p-${n}`, layouts: [2, 3, 4], vi: `Đề ${n}`, en: `Prompt ${n}` }));
   writeFileSync(join(root, 'data/prompts.json'), JSON.stringify(prompts));
   writeFileSync(join(root, 'data/seed-halves.json'), JSON.stringify([{ prompt: 'p-1', side: 0, ops: strokes(999) }]));
+  writeFileSync(join(root, 'data/words.json'), JSON.stringify(WORDS));
   return { root, remove: () => rmSync(root, { recursive: true, force: true }) };
 }
 
@@ -44,7 +50,7 @@ export function connect(port, { cookie, hello = true, headers = {}, mark = ++mar
     send: (t, rest = {}) => ws.send(JSON.stringify({ t, ...rest })),
     last: (t) => c.log.findLast((m) => m.t === t),
     // Gửi kèm round hiện tại.
-    act: (t, rest = {}) => c.send(t, { round: c.last('round').round, ...rest }),
+    act: (t, rest = {}) => c.send(t, { round: c.log.findLast((m) => m.t === 'round' || m.t === 'guess.state').round, ...rest }),
     draw: (n = 3) => strokes(c.mark, n).forEach((op, i) => c.act('draw.set', { i, op })),
     // Message loại `t` kế tiếp, tính từ sau message đã chờ được lần trước.
     wait(t, ok = () => true, ms = 15_000) {
@@ -75,8 +81,11 @@ export function connect(port, { cookie, hello = true, headers = {}, mark = ++mar
   ws.on('message', (data) => {
     const m = JSON.parse(data);
     if (!isServerMessage(m)) c.problems.push(`sai hợp đồng: ${data}`);
-    // Trước reveal chỉ được thấy nét của chính mình. Quét chuỗi thô nên không phụ thuộc tên trường.
-    if (m.t !== 'reveal' && [...String(data).matchAll(/"p":\[(-?\d+)/g)].some(([, x]) => Number(x) !== c.mark)) {
+    // Vẽ & đoán: isServerMessage không cho người đoán nhận `word` hay `choices`; ở đây tìm cả trong chuỗi thô.
+    if (m.t === 'guess.state') c.secret = m.phase === 'draw' && m.seat !== m.drawer;
+    if (c.secret && m.t !== 'guess.said' && WORDS.some((w) => String(data).includes(w.vi.slice(3)))) c.problems.push(`lộ từ trong ${m.t}`);
+    // Ghép tranh: trước reveal chỉ được thấy nét của chính mình. Quét chuỗi thô nên không phụ thuộc tên trường.
+    if (m.t !== 'reveal' && !m.t.startsWith('guess.') && [...String(data).matchAll(/"p":\[(-?\d+)/g)].some(([, x]) => Number(x) !== c.mark)) {
       c.problems.push(`lộ nét người khác trong ${m.t}`);
     }
     c.log.push(m);
@@ -102,7 +111,7 @@ const percentiles = (list) => {
   return `p50 ${at(0.5)} ms, p95 ${at(0.95)} ms, p99 ${at(0.99)} ms, max ${at(1)} ms (${s.length} mẫu)`;
 };
 
-async function main(count) {
+async function main(count, mode) {
   const { root, remove } = makeRoot();
   const worker = new Worker(new URL(import.meta.url), { workerData: { loadTestRoot: root } });
   const port = await new Promise((resolve, reject) => { worker.once('message', resolve); worker.once('error', reject); });
@@ -110,6 +119,9 @@ async function main(count) {
   const reveals = [];
   const doneAt = new Map(); // round -> lúc người cuối bấm xong
   const layouts = {};
+  const relays = [];
+  const sentAt = new Map(); // `${round}/${i}` -> lúc người vẽ gửi nét
+  const answers = new Map(); // round -> từ, do client vẽ đưa cho các client đoán
   let finished = 0;
   const failures = [];
 
@@ -138,19 +150,60 @@ async function main(count) {
     finished++;
   }
 
+  // Trận Vẽ & đoán: đo từ lúc người vẽ gửi nét đến lúc từng người đoán nhận.
+  async function guess(c) {
+    c.ws.on('message', () => {
+      const m = c.log.at(-1);
+      if (m.t === 'guess.set') relays.push(performance.now() - sentAt.get(`${m.round}/${m.i}`));
+    });
+    c.send('queue.join', { mode: 'guess' });
+    let first;
+    for (;;) {
+      const s = await c.wait('guess.state', (m) => m.phase !== 'result', 60_000);
+      first ??= s;
+      if (s.phase === 'over') {
+        if (s.turn !== s.players.length || s.players.some((p) => p.score < 100)) c.problems.push('trận thiếu lượt hoặc điểm');
+        break;
+      }
+      const { round } = s;
+      const draws = s.seat === s.drawer;
+      if (s.phase === 'pick') {
+        if (draws) c.send('guess.pick', { round, i: 0 });
+      } else if (draws) {
+        answers.set(round, s.word);
+        for (let i = 0; i < 20; i++) {
+          sentAt.set(`${round}/${i}`, performance.now());
+          c.send('draw.set', { round, i, op: strokes(c.mark, 1)[0] });
+          await sleep(250);
+        }
+      } else {
+        await c.wait('guess.set', (m) => m.round === round && m.i === 19);
+        c.send('guess.say', { round, text: 'sai' });
+        c.send('guess.say', { round, text: answers.get(round).vi });
+        await c.wait('guess.said', (m) => m.round === round && m.seat === s.seat && m.result === 'right');
+      }
+    }
+    const key = `guess ${first.players.length}`;
+    layouts[key] = (layouts[key] ?? 0) + 1 / first.players.length;
+    c.problems.push(...c.log.filter((m) => m.t === 'error').map((m) => `error ${m.code}`));
+    if (c.problems.length) throw new Error(c.problems[0]);
+    finished++;
+  }
+
   const start = performance.now();
   const clients = (await Promise.all(Array.from({ length: count }, () => connect(port).catch((e) => { failures.push(e.message); }))))
     .filter(Boolean);
   console.log(`${clients.length}/${count} client kết nối trong ${Math.round(performance.now() - start)} ms`);
-  await Promise.all(clients.map((c) => play(c).catch((e) => failures.push(e.message))));
+  await Promise.all(clients.map((c, i) => (mode === 'guess' || (mode === 'both' && i % 2) ? guess : play)(c).catch((e) => failures.push(e.message))));
   clients.forEach((c) => c.ws.close());
   worker.postMessage('stop');
   await new Promise((resolve) => worker.once('exit', resolve));
   remove();
 
-  console.log(`${finished}/${count} client xem được reveal, số phòng theo layout: ${JSON.stringify(layouts)}`);
+  console.log(`${finished}/${count} client chơi được đến cuối, số phòng theo số người: ${JSON.stringify(layouts, (k, v) => (v.toFixed ? Math.round(v) : v))}`);
   if (pings.length) console.log(`ping -> pong:             ${percentiles(pings)}`);
   if (reveals.length) console.log(`người cuối xong -> reveal: ${percentiles(reveals)}`);
+  if (relays.length) console.log(`nét -> người đoán:        ${percentiles(relays)}`);
   console.log(`lỗi: ${failures.length}${failures.length ? ` (${[...new Set(failures)].slice(0, 5).join('; ')})` : ''}`);
   if (finished !== count || failures.length) process.exitCode = 1;
 }
@@ -161,9 +214,10 @@ if (!isMainThread && workerData?.loadTestRoot) {
   parentPort.postMessage(app.port);
 } else if (import.meta.main) {
   const count = Number(process.argv[2] ?? 200);
-  if (Number.isInteger(count) && count > 0) await main(count);
+  const mode = process.argv[3] ?? 'puzzle';
+  if (Number.isInteger(count) && count > 0 && ['puzzle', 'guess', 'both'].includes(mode)) await main(count, mode);
   else {
-    console.error('Cách dùng: node scripts/load.js [số client]');
+    console.error('Cách dùng: node scripts/load.js [số client] [puzzle | guess | both]');
     process.exitCode = 1;
   }
 }

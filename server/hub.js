@@ -3,10 +3,11 @@ import { STATUS_CODES } from 'node:http';
 import { randomBytes, randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import {
-  MATCH_TICK_MS, MAX_MESSAGE_BYTES, PROTOCOL_VERSION, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, SAVED_HALF_AFTER_MS,
+  MATCH_TICK_MS, MAX_MESSAGE_BYTES, MODES, PROTOCOL_VERSION, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, SAVED_HALF_AFTER_MS,
 } from '../shared/config.js';
 import { parseClient } from '../shared/protocol.js';
 import { pathOf } from './http.js';
+import { createGuess } from './guess.js';
 import { createBucket, createLimiter } from './limits.js';
 import { planRooms } from './matchmaker.js';
 import { createRoom } from './room.js';
@@ -27,11 +28,11 @@ export function every(clock, ms, fn, log) {
   return () => clock.clearTimeout(timer);
 }
 
-export function createHub({ store, prompts, access, clock, limits, log }) {
+export function createHub({ store, prompts, words, access, clock, limits, log }) {
   const { now } = clock;
   const sockets = new Map(); // playerId -> conn hiện tại (đã hello)
-  const queue = new Map(); // playerId -> since
-  const rooms = new Set(); // { room, code, members, timers }
+  const queue = new Map(); // playerId -> { mode, since }; mỗi chế độ ghép riêng
+  const rooms = new Set(); // { room, mode, code, members, timers }
   const roomOf = new Map(); // playerId -> phần tử của rooms
   const codes = new Map(); // mã phòng riêng -> phần tử của rooms
   const promptIds = new Set(prompts.map((p) => p.id));
@@ -40,6 +41,7 @@ export function createHub({ store, prompts, access, clock, limits, log }) {
   const newPlayers = createLimiter(limits.newPlayers, now);
   const playerCodes = createLimiter(limits.codes, now);
   const addressCodes = createLimiter(limits.addressCodes, now);
+  const guesses = createLimiter(limits.guesses, now);
   const starts = createLimiter(limits.starts, now);
   let closed = false;
 
@@ -59,19 +61,26 @@ export function createHub({ store, prompts, access, clock, limits, log }) {
     try { return store.hasHalf(id); } catch (e) { log(e); return false; }
   }
 
-  function enqueue(id, since) {
-    queue.set(id, since);
-    send(id, { t: 'searching', since, savedAt: hasHalf(id) ? since + SAVED_HALF_AFTER_MS : null });
+  function enqueue(id, mode, since) {
+    queue.set(id, { mode, since });
+    send(id, { t: 'searching', mode, since, savedAt: mode === 'puzzle' && hasHalf(id) ? since + SAVED_HALF_AFTER_MS : null });
   }
 
   function match() {
-    if (!queue.size) return;
-    const plan = planRooms([...queue].map(([id, since]) => ({ id, since })), now(), store.isBlocked);
-    for (const ids of plan.rooms) openRoom({ players: ids.map((id) => ({ id, since: queue.get(id) })) });
+    for (const mode of MODES) {
+      const waiting = [...queue].filter(([, q]) => q.mode === mode).map(([id, { since }]) => ({ id, since }));
+      if (waiting.length) matchMode(mode, waiting);
+    }
+  }
+
+  function matchMode(mode, waiting) {
+    const plan = planRooms(waiting, now(), store.isBlocked);
+    for (const ids of plan.rooms) openRoom(mode, { players: ids.map((id) => ({ id, since: queue.get(id).since })) });
+    if (mode !== 'puzzle') return; // chỉ ghép tranh có nửa lưu sẵn
     for (const id of plan.saved) {
       const half = store.hasHalf(id) && store.chooseHalf(id);
       if (!half) continue; // kho trống: chờ tiếp, client đã biết từ `searching`
-      if (promptIds.has(half.promptId)) openRoom({ players: [{ id }], half });
+      if (promptIds.has(half.promptId)) openRoom(mode, { players: [{ id }], half });
       else log(new Error(`nửa ${half.savedHalfId} dùng đề không còn trong prompts.json: ${half.promptId}`));
     }
   }
@@ -107,14 +116,14 @@ export function createHub({ store, prompts, access, clock, limits, log }) {
     roomOf.set(id, r);
   }
 
-  function openRoom(options) {
-    const r = { room: null, code: options.code, members: new Set(), timers: new Set() };
+  function openRoom(mode, options) {
+    const r = { room: null, mode, code: options.code, members: new Set(), timers: new Set() };
     rooms.add(r);
     if (r.code) codes.set(r.code, r);
     options.players.forEach(({ id }) => enterRoom(r, id));
     run(r, () => {
-      r.room = createRoom({
-        store, prompts, now, send, random: Math.random, randomBytes, onError: log,
+      r.room = (mode === 'guess' ? createGuess : createRoom)({
+        store, prompts, words, now, send, random: Math.random, randomBytes, onError: log,
         setTimeout(fn, ms) {
           const timer = clock.setTimeout(() => {
             r.timers.delete(timer);
@@ -130,7 +139,7 @@ export function createHub({ store, prompts, access, clock, limits, log }) {
         onExit(id, since) {
           r.members.delete(id);
           roomOf.delete(id);
-          if (since !== undefined && sockets.has(id)) enqueue(id, since);
+          if (since !== undefined && sockets.has(id)) enqueue(id, mode, since);
         },
         onClose: () => forget(r),
       }, options);
@@ -146,10 +155,10 @@ export function createHub({ store, prompts, access, clock, limits, log }) {
 
   // --- Message ---
 
-  // Muốn sang chỗ khác: đang xem reveal thì tự rời, còn đang chơi thì không cho.
+  // Muốn sang chỗ khác: đang ở màn cuối (reveal, xếp hạng) thì tự rời, còn đang chơi thì không cho.
   function free(id) {
     const r = roomOf.get(id);
-    if (r?.room.state === 'reveal') run(r, (room) => room.message(id, { t: 'room.leave' }));
+    if (r?.room.finished) run(r, (room) => room.message(id, { t: 'room.leave' }));
     if (!roomOf.has(id)) return true;
     error(id, 'wrong_state');
     return false;
@@ -174,11 +183,14 @@ export function createHub({ store, prompts, access, clock, limits, log }) {
     else if (m.t === 'hello') error(id, 'wrong_state');
     else if (['queue.join', 'room.create', 'room.join', 'rematch'].includes(m.t) && !starts(conn.address)) error(id, 'rate_limited');
     else if (m.t === 'queue.join') {
-      if (queue.has(id)) enqueue(id, queue.get(id));
-      else if (free(id)) enqueue(id, now());
+      const { mode = 'puzzle' } = m;
+      const q = queue.get(id);
+      if (q?.mode === mode) enqueue(id, mode, q.since);
+      else if (free(id)) enqueue(id, mode, now()); // đang chờ ở chế độ kia thì chuyển sang
     } else if (m.t === 'room.create') {
-      if (free(id)) openRoom({ players: [{ id }], code: newCode() });
+      if (free(id)) openRoom(m.mode ?? 'puzzle', { players: [{ id }], code: newCode() });
     } else if (m.t === 'room.join') joinCode(conn, m.code);
+    else if (m.t === 'guess.say' && !guesses(id)) error(id, 'rate_limited');
     else if (r) run(r, (room) => room.message(id, m));
     else if (m.t === 'queue.leave' && queue.delete(id)) send(id, { t: 'idle', reason: 'cancelled' });
     else if (m.round === undefined) error(id, 'wrong_state'); // có `round` là message đến muộn: bỏ qua
@@ -201,7 +213,7 @@ export function createHub({ store, prompts, access, clock, limits, log }) {
     const r = roomOf.get(id);
     write(conn, { t: 'welcome', now: now(), state: r ? r.room.state : queue.has(id) ? 'queued' : 'idle' });
     if (r) run(r, (room) => room.attach(id));
-    else if (queue.has(id)) enqueue(id, queue.get(id));
+    else if (queue.has(id)) enqueue(id, queue.get(id).mode, queue.get(id).since);
   }
 
   function receive(conn, data, isBinary) {
@@ -290,7 +302,7 @@ export function createHub({ store, prompts, access, clock, limits, log }) {
 
     // Kết quả của store.removePiece: ai đang xem hoặc đang vẽ với mảnh đó đều được cập nhật.
     pieceRemoved(result) {
-      for (const r of [...rooms]) run(r, (room) => room.pieceRemoved(result));
+      for (const r of [...rooms]) run(r, (room) => room.pieceRemoved?.(result));
     },
 
     stats: () => ({ sockets: sockets.size, queue: queue.size, rooms: rooms.size, members: roomOf.size, codes: codes.size }),

@@ -9,6 +9,7 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { wordErrors } from '../shared/answer.js';
 import { LAYOUTS } from '../shared/layouts.js';
 import { promptErrors, seedHalfErrors } from '../shared/protocol.js';
 import { createAccess, createHttp } from './http.js';
@@ -41,7 +42,10 @@ function loadData(root) {
     .map((n) => `không có đề nào cho layout ${n}`));
   const seeds = readJson(root, 'seed-halves.json');
   check('seed-halves.json', seedHalfErrors(seeds, prompts));
-  return { prompts, seeds };
+  const words = readJson(root, 'words.json');
+  check('words.json', wordErrors(words));
+  check('words.json', words.length < 3 ? ['cần ít nhất 3 từ'] : []);
+  return { prompts, seeds, words };
 }
 
 function checkOrigin(origin) {
@@ -57,7 +61,7 @@ export async function startServer({
   publicOrigin, trustProxy = false, clock = REAL_CLOCK, limits = {}, log = console.error,
 } = {}) {
   checkOrigin(publicOrigin);
-  const { prompts, seeds } = loadData(root);
+  const { prompts, seeds, words } = loadData(root);
   const store = openStore(dbPath);
   let hub, stopCleanup;
   try {
@@ -66,7 +70,7 @@ export async function startServer({
 
     const all = { ...LIMITS, ...limits };
     const access = createAccess({ store, clock, publicOrigin, trustProxy });
-    hub = createHub({ store, prompts, access, clock, limits: all, log });
+    hub = createHub({ store, prompts, words, access, clock, limits: all, log });
     stopCleanup = every(clock, DAY, () => store.cleanup(clock.now()), log);
     const server = createServer(
       { headersTimeout: 10_000, requestTimeout: 15_000, keepAliveTimeout: 5_000, maxHeaderSize: 8 * 1024 },

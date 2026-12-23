@@ -1,9 +1,14 @@
-import { LANGS, MAX_MESSAGE_BYTES, MAX_OPS, ROOM_CODE_CHARS, ROOM_CODE_LENGTH } from './config.js';
+import {
+  GUESS_LAYOUT, GUESS_MAX_PLAYERS, LANGS, MAX_GUESS_LENGTH, MAX_MESSAGE_BYTES, MAX_OPS, MODES, ROOM_CODE_CHARS, ROOM_CODE_LENGTH,
+} from './config.js';
 import { isLayout } from './layouts.js';
-import { isOps } from './ops.js';
+import { isOp, isOps } from './ops.js';
 
-export const STATES = ['idle', 'queued', 'lobby', 'starting', 'drawing', 'closing', 'reveal'];
+export const STATES = ['idle', 'queued', 'lobby', 'starting', 'drawing', 'closing', 'reveal', 'guessing'];
 export const PEER_STATUSES = ['drawing', 'done', 'offline', 'left'];
+export const GUESS_PHASES = ['pick', 'draw', 'result', 'over'];
+export const GUESS_STATUSES = ['drawing', 'guessing', 'solved', 'offline', 'left'];
+export const GUESS_RESULTS = ['wrong', 'close', 'right'];
 export const PARTNERS = ['live', 'saved', 'seed'];
 export const PIECE_KINDS = ['live', 'left', 'saved', 'seed', 'removed'];
 export const HALF_STATES = ['none', 'can_save', 'saved'];
@@ -25,6 +30,8 @@ const bool = (v) => typeof v === 'boolean';
 const array = (v) => Array.isArray(v);
 const time = int(0);
 const seat = int(0, 3);
+const guessSeat = int(0, GUESS_MAX_PLAYERS - 1);
+const mode = oneOf(MODES);
 
 // Đúng các trường trong `shape`, không thiếu, không thừa.
 const isShape = (v, shape) =>
@@ -39,14 +46,20 @@ export const isRoomCode = match(new RegExp(`^[${ROOM_CODE_CHARS}]{${ROOM_CODE_LE
 const promptText = (v) =>
   typeof v === 'string' && v.length <= 80 && /^\S(.*\S)?$/.test(v) && v === v.normalize('NFC');
 const texts = Object.fromEntries(LANGS.map((lang) => [lang, promptText]));
+// Không có ký tự điều khiển, ngắt dòng hay đảo chiều chữ. Đếm sau khi bỏ khoảng trắng hai đầu.
+const guessText = (v) => {
+  if (typeof v !== 'string' || /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(v)) return false;
+  const { length } = v.trim().normalize('NFC');
+  return length >= 1 && length <= MAX_GUESS_LENGTH;
+};
 const promptId = match(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
 const CLIENT = {
   hello: { v: int(1) },
   ping: { id: int(0) },
-  'queue.join': {},
+  'queue.join': { mode: opt(mode) },
   'queue.leave': {},
-  'room.create': {},
+  'room.create': { mode: opt(mode) },
   'room.join': { code: isRoomCode },
   'room.start': {},
   'room.leave': {},
@@ -57,6 +70,9 @@ const CLIENT = {
   'draw.final': { round: isRoundId },
   done: { round: isRoundId, value: bool },
   rematch: { round: isRoundId },
+  'guess.pick': { round: isRoundId, i: int(0, 2) },
+  'guess.say': { round: isRoundId, text: guessText },
+  'guess.block': { round: isRoundId, seat: guessSeat },
 };
 
 const peers = (v) =>
@@ -64,12 +80,17 @@ const peers = (v) =>
   v.every(shape({ seat, status: oneOf(PEER_STATUSES) })) &&
   new Set(v.map((p) => p.seat)).size === v.length;
 
+const guessPlayers = (v) =>
+  array(v) && v.length >= 2 && v.length <= GUESS_MAX_PLAYERS &&
+  v.every((p, i) => isShape(p, { seat: (n) => n === i, score: int(0), gained: int(0, 100), status: oneOf(GUESS_STATUSES) }));
+const letters = (v) => array(v) && v.length > 0 && v.every(int(1, 80));
+
 const SERVER = {
   welcome: { now: time, state: oneOf(STATES) },
   pong: { id: int(0), now: time },
-  searching: { since: time, savedAt: orNull(time) }, // null: kho chưa có nửa nào
-  matched: { count: int(2, 4), startsAt: time },
-  lobby: { code: isRoomCode, count: int(1, 4), isHost: bool, expiresAt: time },
+  searching: { mode, since: time, savedAt: orNull(time) }, // null: kho chưa có nửa nào
+  matched: { mode, count: int(2, GUESS_MAX_PLAYERS), startsAt: time },
+  lobby: { mode, code: isRoomCode, count: int(1, GUESS_MAX_PLAYERS), isHost: bool, expiresAt: time },
   round: {
     round: isRoundId, layout: isLayout, seat, prompt: shape(texts),
     startsAt: time, endsAt: time, partner: oneOf(PARTNERS), ops: opt(array),
@@ -79,13 +100,41 @@ const SERVER = {
     round: isRoundId, layout: isLayout, prompt: shape(texts),
     seat: orNull(seat), half: oneOf(HALF_STATES), pieces: array,
   },
-  rematch: { votes: int(0, 4), of: int(1, 4), deadline: time },
+  rematch: { votes: int(0, GUESS_MAX_PLAYERS), of: int(1, GUESS_MAX_PLAYERS), deadline: time },
   idle: { reason: oneOf(IDLE_REASONS) },
   error: { code: oneOf(ERROR_CODES) },
+  'guess.state': {
+    round: isRoundId, turn: int(1, GUESS_MAX_PLAYERS), turns: int(1, GUESS_MAX_PLAYERS), seat: guessSeat, drawer: orNull(guessSeat),
+    phase: oneOf(GUESS_PHASES), startsAt: time, endsAt: time, isPrivate: bool, players: guessPlayers,
+    choices: opt((v) => array(v) && v.length === 3 && v.every(shape(texts))), word: opt(orNull(shape(texts))),
+    mask: opt(shape(Object.fromEntries(LANGS.map((lang) => [lang, letters])))), ops: opt((v) => isOps(v, GUESS_LAYOUT)),
+  },
+  'guess.players': { round: isRoundId, players: guessPlayers },
+  'guess.set': { round: isRoundId, i: int(0, MAX_OPS - 1), op: (v) => isOp(v, GUESS_LAYOUT) },
+  'guess.trim': { round: isRoundId, n: int(0, MAX_OPS) },
+  'guess.sync': { round: isRoundId, ops: (v) => isOps(v, GUESS_LAYOUT) },
+  'guess.said': { round: isRoundId, seat: guessSeat, result: oneOf(GUESS_RESULTS), text: opt(guessText) },
 };
 
 // Các ràng buộc giữa nhiều trường
+const roomFits = (m) => m.mode === 'guess' || m.count <= 4;
 const EXTRA = {
+  searching: (m) => m.mode === 'puzzle' || m.savedAt === null,
+  matched: roomFits,
+  lobby: roomFits,
+  // Trường nào có mặt là do pha và vai quyết định: từ và lựa chọn không thể lọt vào message của người đoán.
+  'guess.state': (m) => {
+    const { phase } = m;
+    const draws = m.seat === m.drawer;
+    const has = (k, when) => (m[k] !== undefined) === when;
+    return m.turn <= m.turns && m.seat < m.players.length &&
+      (phase === 'over' ? m.drawer === null && m.startsAt === m.endsAt
+        : m.drawer !== null && m.drawer < m.players.length && m.startsAt < m.endsAt) &&
+      has('choices', phase === 'pick' && draws) &&
+      has('word', phase === 'result' || (phase === 'draw' && draws)) && (m.word !== null || phase === 'result') &&
+      has('mask', phase === 'draw' && !draws) &&
+      has('ops', phase === 'draw' || phase === 'result');
+  },
   round: (m) =>
     m.seat < m.layout && m.startsAt < m.endsAt && (m.partner === 'live' || m.layout === 2) &&
     (m.ops === undefined || isOps(m.ops, m.layout)),

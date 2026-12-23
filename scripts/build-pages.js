@@ -16,7 +16,7 @@ export function buildPages(out, online = '') {
   mkdirSync(join(out, 'data'), { recursive: true });
   cpSync(join(root, 'web'), out, { recursive: true, filter: (f) => !f.endsWith('dev-draw.html') });
   cpSync(join(root, 'shared'), join(out, 'shared'), { recursive: true });
-  cpSync(join(root, 'server/room.js'), join(out, 'room.js'));
+  for (const name of ['room.js', 'party.js']) cpSync(join(root, 'server', name), join(out, name));
   cpSync(join(root, 'pages/net.js'), join(out, 'net.js'));
   for (const name of ['prompts.json', 'seed-halves.json']) cpSync(join(root, 'data', name), join(out, 'data', name));
 

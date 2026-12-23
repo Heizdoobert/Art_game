@@ -1,6 +1,8 @@
 // Số khởi điểm, chỉnh sau khi chơi thử. Mọi thời lượng tính bằng ms.
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
+
+export const MODES = ['puzzle', 'guess']; // ghép tranh, vẽ & đoán; client không gửi thì là puzzle
 
 export const LANGS = ['vi', 'en'];
 
@@ -21,6 +23,14 @@ export const LATE_MS = 1_500;
 export const OFFLINE_DONE_WAIT_MS = 10_000;
 export const REVEAL_KEEP_MS = 5 * 60_000;
 export const REMATCH_MS = 15_000;
+
+// Vẽ & đoán
+export const GUESS_LAYOUT = 4; // khung vẽ là một mảnh của layout 4
+export const GUESS_PICK_MS = 10_000;
+export const GUESS_DRAW_MS = 60_000;
+export const GUESS_RESULT_MS = 5_000;
+export const GUESS_MAX_PLAYERS = 8; // phòng riêng; ghép ngẫu nhiên vẫn tối đa 4
+export const MAX_GUESS_LENGTH = 40;
 
 // Phòng riêng
 export const LOBBY_TTL_MS = 15 * 60_000;
