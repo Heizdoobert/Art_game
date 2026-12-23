@@ -23,7 +23,7 @@ export function createChat({ net, announce, person, nameButton, onMute }) {
   const drawScreen = $('.screen-draw');
   const muted = new Set();
   let history = []; // mục `guess.said`, thêm { result: 'turn', round } làm vạch ngăn lượt
-  let state = null; // `guess.state` mới nhất
+  let state = null; // `guess.state` hoặc `escape.state` mới nhất; chế độ Thoát nạn không có `turns`: không vạch ngăn lượt
   let closed = false; // phòng không còn: không gửi được nữa
   let lastRound = null; // lượt của dòng cuối trong khung
   let drawnLang = null;
@@ -104,7 +104,7 @@ export function createChat({ net, announce, person, nameButton, onMute }) {
   }
 
   function put(m) {
-    if (m.round !== lastRound) log.append(divider(m.round));
+    if (m.round !== lastRound && state.turns) log.append(divider(m.round));
     lastRound = m.round;
     if (m.result !== 'turn' && !muted.has(m.seat)) log.append(line(m));
   }
@@ -240,12 +240,14 @@ export function createChat({ net, announce, person, nameButton, onMute }) {
       }
       if (moved) open(false);
       else shut();
-      if (next.phase !== 'over') {
+      if (next.turns && next.phase !== 'over') {
         turnNo[next.round] = [next.turn, next.turns];
         try { sessionStorage.setItem('turns', JSON.stringify(turnNo)); } catch { /* chế độ riêng tư */ }
       }
       if (drawnLang !== lang || (moved && history.some((m) => m.aside))) redraw();
-      if (newTurn && history.at(-1)?.round !== next.round) add({ result: 'turn', round: next.round });
+      say($('#chat-title'), next.turns ? 'chatTitle' : 'chatPlain');
+      say(input, next.turns ? 'chatInput' : 'hintChat', null, 'i18nLabel');
+      if (newTurn && next.turns && history.at(-1)?.round !== next.round) add({ result: 'turn', round: next.round });
       hints();
       if (typing) input.focus({ preventScroll: true });
     },
@@ -261,7 +263,7 @@ export function createChat({ net, announce, person, nameButton, onMute }) {
     // Lịch sử server gửi lại sau khi nối lại, thay cho bản đang có.
     feed(items) {
       history = [...items];
-      if (state && history.at(-1)?.round !== state.round) history.push({ result: 'turn', round: state.round });
+      if (state?.turns && history.at(-1)?.round !== state.round) history.push({ result: 'turn', round: state.round });
       stick = true;
       redraw();
     },

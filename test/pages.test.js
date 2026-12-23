@@ -31,6 +31,7 @@ test('mọi file được trỏ tới đều có trong bản dựng, bằng đư
     }
   }
   assert.ok(seen > 60);
+  for (const file of ['escape.js', 'people.js', 'scenes.js', 'escape-text.js', 'escape.css', 'shared/escape.js']) assert.ok(existsSync(join(out, file)), file);
   assert.match(readFileSync(join(out, 'theme.js'), 'utf8'), /href="\.\/themes\//);
   assert.ok(!existsSync(join(out, 'dev-draw.html')));
 });

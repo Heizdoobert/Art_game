@@ -2,6 +2,7 @@
 // (aria-label và title); tham số nằm trong data-i18n-params, giá trị '@pos...' được dịch tiếp.
 // Gợi ý trong ô nhập: data-i18n-placeholder.
 import { LANGS } from '../shared/config.js';
+import { ESCAPE_TEXT } from './escape-text.js';
 
 export const STR = {
   vi: {
@@ -203,6 +204,7 @@ export const STR = {
     lost: 'That round no longer exists.', lastPicture: 'See the last picture', useHere: 'Play in this tab', reload: 'Reload',
   },
 };
+for (const id of LANGS) Object.assign(STR[id], ESCAPE_TEXT[id]);
 
 const stored = () => { try { return localStorage.getItem('lang'); } catch { return null; } };
 

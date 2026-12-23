@@ -3,7 +3,6 @@ import { GAME_NAME, GUESS_HINTS, GUESS_HINT_MS, GUESS_LAYOUT } from '../shared/c
 import { LAYOUTS } from '../shared/layouts.js';
 import { cleanOps, setOp } from '../shared/ops.js';
 import { drawPiece } from '../shared/render.js';
-import { badge, createChat } from './chat.js';
 import { say, t, lang } from './i18n.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -49,88 +48,20 @@ function savePng(ops) {
   }, 'image/png');
 }
 
-export function createGuess({ net, show, screen, notify, announce, clearNotice, mountPad, lockPad, goHome, findNext, askLeave, leaveServer, copyInvite }) {
+export function createGuess({ net, people, show, screen, notify, announce, clearNotice, mountPad, lockPad, goHome, findNext, askLeave, leaveServer, copyInvite }) {
   let state = null; // `guess.state` mới nhất, players được guess.players cập nhật
   let votes = null;
   let voted = false;
   let canRematch = true;
   let tenSaid = false;
   let drawing = []; // tranh của lượt gần nhất, để tải về sau khi đã sang lượt khác
-  const blocked = new Set();
+  const { chat, person, item, fill } = people;
 
   const live = createViewer($('#g-view'));
   const shown = createViewer($('#gr-view'));
   let closed = false; // phòng không còn, không chơi lại được nữa
-  // Biệt danh, hoặc "Người 3". Hai người trùng tên thì thêm số ghế.
-  const person = (seat) => {
-    const name = state?.players[seat]?.name;
-    if (!name) return t('person', { n: seat + 1 });
-    return state.players.some((p) => p.seat !== seat && p.name === name) ? `${name} (${seat + 1})` : name;
-  };
-  const chat = createChat({ net, announce, person, nameButton, onMute: () => render() });
-
   const me = () => state.players.find((p) => p.seat === state.seat);
   const secondsLeft = () => Math.max(0, Math.ceil((state.endsAt - net.now()) / 1000));
-
-  // Phòng bạn bè: nút bật/tắt. Phòng người lạ: mở hộp thoại ẩn tin hoặc chặn.
-  function nameButton(el, seat) {
-    el.dataset.mute = seat;
-    el.setAttribute('aria-label', t(state.isPrivate ? 'muteLabel' : 'personLabel', { who: person(seat) }));
-    if (state.isPrivate) el.setAttribute('aria-pressed', String(chat.muted(seat)));
-    else el.setAttribute('aria-haspopup', 'dialog');
-    el.onclick = () => onPerson(seat);
-  }
-
-  // Một dòng người chơi; chạm tên người khác để ẩn/hiện tin của họ.
-  function item(p, detail) {
-    const li = make('li');
-    const own = p.seat === state.seat;
-    const hidden = chat.muted(p.seat);
-    Object.assign(li.dataset, { status: p.status });
-    if (own) li.dataset.me = '';
-    if (hidden) li.dataset.muted = '';
-    const who = make(own ? 'span' : 'button', { className: 'who' });
-    who.append(badge(p.seat), make('b', { textContent: person(p.seat) }));
-    if (!own) {
-      who.type = 'button';
-      nameButton(who, p.seat);
-    }
-    li.append(who, make('span', { className: 'detail', textContent: [...detail, blocked.has(p.seat) ? t('blockedShort') : hidden && t('mutedShort')].filter(Boolean).join(' · ') }));
-    return li;
-  }
-
-  // Chạm tên. Phòng bạn bè: ẩn/hiện tin ngay. Phòng người lạ: hỏi ẩn tin hay chặn, ở mọi pha.
-  let chosen = null; // { seat, round }
-  const dialog = $('#person');
-  function onPerson(seat) {
-    if (state.isPrivate) return chat.toggle(seat);
-    chosen = { seat, round: state.round };
-    $('#person-name').textContent = person(seat);
-    say($('#person-mute'), chat.muted(seat) ? 'unmute' : 'mute');
-    say($('#person-block'), blocked.has(seat) ? 'blockedShort' : 'blockPlayer');
-    $('#person-block').disabled = blocked.has(seat);
-    dialog.returnValue = '';
-    dialog.showModal();
-  }
-  dialog.onclose = () => {
-    if (!state || !chosen) return;
-    const { seat, round } = chosen;
-    if (dialog.returnValue === 'block' && net.send({ t: 'guess.block', round, seat })) {
-      blocked.add(seat);
-      notify('blockedGuess');
-      if (chat.muted(seat)) render();
-      else chat.toggle(seat);
-    } else if (dialog.returnValue === 'mute') chat.toggle(seat);
-    // Nút tên có thể đã được vẽ lại trong lúc hộp thoại mở.
-    if (document.activeElement === document.body || dialog.contains(document.activeElement)) $(`.screen-${screen()} [data-mute="${seat}"]`)?.focus({ preventScroll: true });
-  };
-
-  // Vẽ lại danh sách mà không làm mất focus bàn phím.
-  function fill(list, items) {
-    const seat = list.contains(document.activeElement) && document.activeElement.dataset.mute;
-    list.replaceChildren(...items);
-    if (seat) list.querySelector(`[data-mute="${seat}"]`)?.focus({ preventScroll: true });
-  }
 
   const mine = (p) => p.seat === state.seat && t('youShort');
   const statusText = (p) => p.status !== 'guessing' && t(`gstatus.${p.status}`);
@@ -290,11 +221,10 @@ export function createGuess({ net, show, screen, notify, announce, clearNotice, 
     state = m;
     if (!before || (before.phase === 'over' && m.phase !== 'over')) {
       closed = false;
-      if (before) chat.reset();
+      people.newMatch();
       votes = null;
       voted = false;
       canRematch = true;
-      blocked.clear();
       drawing = [];
       clearNotice();
     }
@@ -320,9 +250,10 @@ export function createGuess({ net, show, screen, notify, announce, clearNotice, 
         $('.screen-gwatch .cv').dataset.seat = m.drawer;
       }
     }
+    people.use(m, render);
     render(typing);
-    fitViewport();
-    if (before && before.phase !== 'over') presence(before.players);
+    people.fitViewport();
+    if (before && before.phase !== 'over') people.presence(before.players);
     if (!changed) return;
     if (m.phase === 'pick') announce(`${t('turnOf', { turn: m.turn, turns: m.turns })}. ${$('#gp-title').textContent}`);
     else if (drawer) announce(t('drawThis', { word: m.word?.[lang] ?? '' }));
@@ -339,18 +270,7 @@ export function createGuess({ net, show, screen, notify, announce, clearNotice, 
     const before = state.players;
     state.players = m.players;
     render();
-    presence(before);
-  }
-
-  // Ai vừa rời hay mất kết nối; server có thể báo qua `guess.players` hoặc gộp vào `guess.state`.
-  function presence(before) {
-    const was = (seat) => before.find((p) => p.seat === seat)?.status;
-    const gone = state.players.find((p) => p.status === 'left' && was(p.seat) !== 'left');
-    const dropped = state.players.find((p) => p.status === 'offline' && was(p.seat) !== 'offline');
-    const joined = state.players.find((p) => p.status !== 'left' && [undefined, 'left'].includes(was(p.seat)));
-    if (gone) notify('playerLeft', { ms: 5000, params: { who: person(gone.seat) } });
-    else if (dropped) notify('playerOffline', { ms: 5000, params: { who: person(dropped.seat) } });
-    else if (joined) notify('playerJoined', { ms: 5000, params: { who: person(joined.seat) } });
+    people.presence(before);
   }
 
   function tick() {
@@ -373,23 +293,6 @@ export function createGuess({ net, show, screen, notify, announce, clearNotice, 
     }
     if (!s && state.drawer === state.seat) lockPad();
   }
-
-  // Bàn phím điện thoại che phần dưới: co trang theo phần còn nhìn thấy, để khung chat và ô nhập cùng hiện.
-  function fitViewport() {
-    const on = Boolean(state);
-    const height = window.visualViewport?.height ?? innerHeight;
-    // Màn đoán luôn gọn khi thấp; màn khác chỉ gọn khi đang gõ.
-    const short = on && height < 520 && (screen() === 'gwatch' || chat.typing);
-    document.body.toggleAttribute('data-match', on);
-    document.body.toggleAttribute('data-short', short);
-    if (!on) return document.documentElement.style.removeProperty('--vvh');
-    document.documentElement.style.setProperty('--vvh', `${height}px`);
-    scrollTo(0, 0);
-  }
-  window.visualViewport?.addEventListener('resize', fitViewport);
-  $('#g-input').addEventListener('focus', fitViewport);
-  // Chờ cú chạm xong rồi mới dựng lại bố cục, kẻo nút vừa bấm chạy đi chỗ khác.
-  $('#g-input').addEventListener('blur', () => setTimeout(fitViewport, 250));
 
   [...$('#gp-words').children].forEach((b, i) => {
     b.onclick = () => {
@@ -447,11 +350,10 @@ export function createGuess({ net, show, screen, notify, announce, clearNotice, 
     render,
     tick,
     reset() {
+      if (!state) return;
       state = null;
-      dialog.close();
       for (const el of document.querySelectorAll('.g-hint')) el.hidden = true;
-      chat.reset();
-      fitViewport();
+      people.leave();
     },
     get phase() { return state?.phase ?? null; },
   };

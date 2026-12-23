@@ -8,6 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/base.css">
 <script src="/theme.js"></script>
+<link rel="stylesheet" href="/escape.css">
 <script type="module" src="/app.js"></script>
 </head>
 <body data-screen="loading">
@@ -33,13 +34,16 @@
     <section class="screen screen-home" data-screen="home" hidden>
       <h1 class="title game-name" tabindex="-1"></h1>
       <div class="hero" aria-hidden="true"><i class="tile" data-seat="0"></i><i class="tile" data-seat="1"></i><i class="tile" data-seat="2"></i><i class="tile" data-seat="3"></i></div>
+      <canvas id="e-cast" role="img" hidden></canvas>
       <div class="dock">
         <fieldset class="modes" id="modes">
           <legend class="sr" data-i18n="modeAsk"></legend>
           <label class="mode"><input type="radio" name="mode" value="guess" aria-describedby="pitch" checked><b data-i18n="modeGuess"></b></label>
           <label class="mode"><input type="radio" name="mode" value="puzzle" aria-describedby="pitch"><b data-i18n="modePuzzle"></b></label>
+          <label class="mode"><input type="radio" name="mode" value="escape" aria-describedby="pitch"><b data-i18n="modeEscape"></b></label>
         </fieldset>
         <p id="pitch"></p>
+        <p id="e-best" hidden><b id="e-best-score"></b> <span id="e-best-next"></span></p>
         <button type="button" class="btn big primary" id="play" data-i18n="play"></button>
         <button type="button" class="btn quiet" id="invite" data-i18n="invite"></button>
         <label class="name-field" id="home-name"><span data-i18n="nameLabel"></span><input class="nick" type="text" autocomplete="nickname" spellcheck="false" enterkeyhint="done" data-i18n-placeholder="nameHint"></label>
@@ -205,6 +209,45 @@
           <button type="button" class="btn quiet" id="go-save" data-i18n="saveLast"></button>
           <button type="button" class="btn quiet" id="go-home" data-i18n="home"></button>
         </div>
+      </div>
+    </section>
+
+    <section class="screen screen-eplay" data-screen="eplay" hidden>
+      <header class="draw-head">
+        <p class="timer" role="timer"><span class="timer-value"></span> <small data-i18n="seconds"></small></p>
+        <div class="prompt-box">
+          <h1 class="prompt" tabindex="-1" id="e-cmd"></h1>
+          <p id="e-sub"></p>
+        </div>
+        <button type="button" class="btn quiet" id="e-leave"></button>
+      </header>
+      <div class="e-time" aria-hidden="true"><i id="e-bar"></i></div>
+      <div class="stage"><div class="fit"><div class="cv">
+        <canvas id="e-canvas" tabindex="0" role="img" data-i18n-label="escCanvas"></canvas>
+        <div id="e-cover" aria-hidden="true"><small id="e-turn"></small><b id="e-cover-cmd"></b><em id="e-faster" data-i18n="escFaster"></em></div>
+        <b id="e-mark" aria-hidden="true"></b>
+      </div></div></div>
+      <ul class="g-players" id="e-players" data-i18n-label="players"></ul>
+      <div class="chat-slot"></div>
+    </section>
+
+    <section class="screen screen-eover" data-screen="eover" hidden>
+      <h1 class="title" tabindex="-1" id="eo-title"></h1>
+      <p class="g-meta" id="eo-sum"></p>
+      <div class="note" id="eo-note">
+        <canvas id="eo-hero" aria-hidden="true"></canvas>
+        <p><b id="eo-record" data-i18n="escRecord"></b> <span id="eo-best"></span> <b id="eo-friend"></b></p>
+      </div>
+      <ol class="g-ranks" id="eo-ranks"></ol>
+      <div class="chat-slot"></div>
+      <div class="dock">
+        <p class="votes" id="eo-votes" hidden></p>
+        <div class="actions actions-next">
+          <button type="button" class="btn big primary" id="eo-again"></button>
+          <button type="button" class="btn big quiet" id="eo-next" data-i18n="next"></button>
+          <button type="button" class="btn big quiet" id="eo-invite" data-i18n="copyInvite" hidden></button>
+        </div>
+        <div class="actions"><button type="button" class="btn quiet" id="eo-home" data-i18n="home"></button></div>
       </div>
     </section>
 
