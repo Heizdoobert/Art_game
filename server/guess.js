@@ -4,18 +4,18 @@
 // deps: như party.js, thêm { words, random, randomBytes }.
 // Tạo phòng:  ghép ngẫu nhiên { players: [{id, since}] }, phòng riêng { players: [{id, name}], code }.
 import {
-  FEED_KEEP, GUESS_DRAW_MS, GUESS_HINTS, GUESS_HINT_MS, GUESS_LAYOUT, GUESS_MAX_PLAYERS, GUESS_PICK_MS, GUESS_RESULT_MS,
+  GUESS_DRAW_MS, GUESS_HINTS, GUESS_HINT_MS, GUESS_LAYOUT, GUESS_MAX_PLAYERS, GUESS_PICK_MS, GUESS_RESULT_MS,
   GUESS_TWICE_MAX, OFFLINE_DONE_WAIT_MS,
 } from '../shared/config.js';
 import { judge, maskOf } from '../shared/answer.js';
 import { cleanOps, setOp } from '../shared/ops.js';
 import { GUESS_PHASES } from '../shared/protocol.js';
-import { hasAnswer, isForbidden } from './chat.js';
+import { hasAnswer, isForbidden, keep } from './chat.js';
 import { hintsOf } from './hint.js';
 import { createParty, shuffle } from './party.js';
 
 export function createGuess(deps, { players, code }) {
-  const { store, words, now, random, randomBytes } = deps;
+  const { words, now, random, randomBytes } = deps;
   const usedWords = new Set();
   const rounds = new Map(); // mã lượt của trận này và trận trước -> seats của trận đó, để chặn được cả khi lượt vừa đổi
   let dropTimer; // đợi người vẽ, hoặc người đoán cuối cùng, nối lại
@@ -189,8 +189,6 @@ export function createGuess(deps, { players, code }) {
 
   // --- Message ---
 
-  const keep = (list, item) => { if (list.push(item) > FEED_KEEP) list.shift(); };
-
   // Nơi duy nhất chữ của người chơi được gửi đi. Người đang vắng cũng được ghi vào `feed`, để thấy khi quay lại.
   function give(q, item) {
     keep(q.feed, item);
@@ -239,17 +237,11 @@ export function createGuess(deps, { players, code }) {
     all().forEach((q) => { if (q !== p) tell(q, out); });
   }
 
-  // Cả hai phải ngồi cùng trận có lượt đó; người kia có thể đã rời.
-  function block(p, m) {
-    const group = rounds.get(m.round);
-    if (!group) return undefined;
-    const other = group[m.seat];
-    if (!other || other.id === p.id || !group.some((q) => q.id === p.id)) return false;
-    return party.tryStore(() => { store.blockPlayer(p.id, other.id); return true; }, false);
-  }
-
   function act(p, m) {
-    if (m.t === 'guess.block') return block(p, m);
+    if (m.t === 'guess.block') {
+      const group = rounds.get(m.round);
+      return group && party.block(p, group, m.seat);
+    }
     if (m.round !== roundId) return undefined;
     if (m.t === 'done' || m.t === 'draw.final') return false;
     if (m.t === 'rematch') party.vote(p);

@@ -1,4 +1,4 @@
-// Phần chung của hai chế độ: thành viên, sảnh riêng, đếm ngược, màn cuối và bỏ phiếu chơi lại.
+// Phần chung của các chế độ: thành viên, sảnh riêng, đếm ngược, màn cuối và bỏ phiếu chơi lại.
 // Chạy được cả trong trình duyệt (bản GitHub Pages dùng qua room.js).
 //
 // deps: { store, now, setTimeout, clearTimeout, và:
@@ -159,6 +159,13 @@ export function createParty(deps, { players, code = null }, game) {
     countdown();
   }
 
+  // Chặn người ở ghế `seat` của một trận. Cả hai phải ngồi cùng trận đó; người kia có thể đã rời.
+  function block(p, group, seat) {
+    const other = group[seat];
+    if (!other || other.id === p.id || !group.some((q) => q.id === p.id)) return false;
+    return tryStore(() => { store.blockPlayer(p.id, other.id); return true; }, false);
+  }
+
   // --- Vào, ra ---
 
   function leave(p) {
@@ -198,7 +205,7 @@ export function createParty(deps, { players, code = null }, game) {
   return {
     get state() { return state; },
     set state(v) { state = v; },
-    members, all, tell, tellAll, arm, tryStore, drop, rest, vote,
+    members, all, tell, tellAll, arm, tryStore, drop, rest, vote, block,
 
     // Gọi một lần, sau khi chế độ đã sẵn sàng.
     open() {

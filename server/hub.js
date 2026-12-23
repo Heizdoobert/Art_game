@@ -8,10 +8,13 @@ import {
 import { parseClient } from '../shared/protocol.js';
 import { pathOf } from './http.js';
 import { isForbidden } from './chat.js';
+import { createEscape } from './escape.js';
 import { createGuess } from './guess.js';
 import { createBucket, createLimiter } from './limits.js';
 import { planRooms } from './matchmaker.js';
 import { createRoom } from './room.js';
+
+const GAMES = { puzzle: createRoom, guess: createGuess, escape: createEscape };
 
 // Mã đóng socket. Client không tự nối lại khi nhận hai mã đầu.
 export const CLOSE = { replaced: 4000, version: 4001, goingAway: 1001 };
@@ -123,7 +126,7 @@ export function createHub({ store, prompts, words, access, clock, limits, log })
     if (r.code) codes.set(r.code, r);
     options.players.forEach(({ id }) => enterRoom(r, id));
     run(r, () => {
-      r.room = (mode === 'guess' ? createGuess : createRoom)({
+      r.room = GAMES[mode]({
         store, prompts, words, now, send, random: Math.random, randomBytes, onError: log,
         setTimeout(fn, ms) {
           const timer = clock.setTimeout(() => {

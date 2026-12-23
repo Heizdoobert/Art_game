@@ -1,8 +1,8 @@
 // Số khởi điểm, chỉnh sau khi chơi thử. Mọi thời lượng tính bằng ms.
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
-export const MODES = ['puzzle', 'guess']; // ghép tranh, vẽ & đoán; client không gửi thì là puzzle
+export const MODES = ['puzzle', 'guess', 'escape']; // ghép tranh, vẽ & đoán, thoát nạn; client không gửi thì là puzzle
 
 export const LANGS = ['vi', 'en'];
 
@@ -57,3 +57,14 @@ export const HALF_MIN_STROKES = 3;
 export const HALF_MIN_POINTS = 60;
 
 export const MAX_MESSAGE_BYTES = 96 * 1024;
+
+// Thoát nạn
+export const ESCAPE_MAX_PLAYERS = 4;
+export const ESCAPE_LIVES = 3;
+export const ESCAPE_LIFE_STREAK = 10; // thắng liền ngần này lượt thì thêm một mạng
+export const ESCAPE_TIME_MS = 6_000;
+export const ESCAPE_MIN_TIME_MS = 3_000;
+export const ESCAPE_STEP_TURNS = 4; // cứ ngần này lượt thì giờ ngắn đi 10%
+export const ESCAPE_READY_MS = 2_000;
+export const ESCAPE_RESULT_MS = 2_000;
+export const ESCAPE_MAX_TURNS = 60; // chỉ cho phòng

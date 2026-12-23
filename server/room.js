@@ -168,7 +168,7 @@ export function createRoom(deps, { players, code, half: savedHalf = null }) {
 
   function act(p, m) {
     if (m.round !== roundId) return;
-    if (m.t.startsWith('guess.')) return false;
+    if (/^(guess|escape)\./.test(m.t)) return false;
     if (m.t === 'rematch') {
       if (half) return false;
       party.vote(p);

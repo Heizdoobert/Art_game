@@ -110,6 +110,7 @@ const CLIENT = [
   { t: 'done', round: R, value: false }, { t: 'rematch', round: R },
   { t: 'guess.pick', round: R, i: 2 }, { t: 'guess.say', round: R, text: 'con mèo' }, { t: 'guess.react', round: R, i: 3 },
   { t: 'guess.block', round: R, seat: 7 },
+  { t: 'escape.result', round: R, turn: 60, win: false, ms: 6000 },
 ];
 
 const pieces = [{ seat: 0, kind: 'live', ops: [stroke()] }, { seat: 1, kind: 'removed', ops: [] }];
@@ -124,7 +125,17 @@ const { choices, ...hidden } = pick;
 const hint = { step: 2, topic: 'animal', vi: [[1, 'è']], en: [] };
 const drawer = { ...hidden, phase: 'draw', hint, word: prompt, ops: [stroke()] };
 const guesser = { ...hidden, seat: 1, phase: 'draw', hint, mask: { vi: [3, 4], en: [5] }, ops: [] };
+const escaper = (seat) => ({ seat, score: 0, gained: 0, lives: 3, out: null, status: 'playing' });
+const escapers = [escaper(0), { ...escaper(1), name: 'An' }];
+const escaping = {
+  t: 'escape.state', round: R, turn: 1, seat: 0, phase: 'play', startsAt: 1000, endsAt: 7000, isPrivate: false,
+  players: escapers, challenge: 'bee', seed: 7,
+};
+const { seed, ...escaped } = { ...escaping, phase: 'result' };
+const { challenge, ...escapeOver } = { ...escaped, phase: 'over', endsAt: 1000 };
 const SERVER = [
+  escaping, escaped, escapeOver, { t: 'escape.players', round: R, turn: 1, players: escapers },
+  { t: 'lobby', mode: 'escape', code: 'ABCD2345', count: 2, isHost: false, expiresAt: 1, names: ['An', null] },
   pick, drawer, guesser, { ...hidden, phase: 'result', word: prompt, ops: [] },
   { t: 'guess.hint', round: R, hint }, { t: 'guess.players', round: R, players: [{ ...players[0], name: 'An' }, players[1]] }, { t: 'guess.set', round: R, i: 0, op: stroke() },
   { t: 'guess.trim', round: R, n: 0 }, { t: 'guess.sync', round: R, ops: [stroke()] },
@@ -206,6 +217,40 @@ test('guess.state: từ, lựa chọn, mask và nét chỉ có mặt đúng pha,
   ];
   for (const m of bad) assert.ok(!isServerMessage(m), json(m));
   assert.ok(isServerMessage({ t: 'matched', mode: 'guess', count: 8, startsAt: 1 }));
+});
+
+test('escape.state và escape.players: thử thách, seed, giờ và người chơi phải khớp pha', () => {
+  const two = (p) => [{ ...escaper(0), ...p }, escaper(1)];
+  const out = { status: 'out', out: 1, lives: 0 };
+  const good = [
+    { ...escaping, turn: 5, endsAt: 6400 }, { ...escaping, players: [0, 1, 2, 3].map(escaper), seat: 3 }, { ...escaping, seed: 2 ** 32 - 1 },
+    { ...escapeOver, isPrivate: true, code: 'ABCD2345' },
+    ...[{ status: 'safe', gained: 150 }, { status: 'hit', lives: 1 }, out, { status: 'left', out: 0 }, { status: 'offline' }]
+      .map((p) => ({ ...escaped, players: two(p) })),
+  ];
+  for (const m of good) assert.ok(isServerMessage(m), json(m));
+  const badPlayers = [
+    { ...out, out: null }, { ...out, lives: 1 }, { out: 1 }, { lives: 0 }, { status: 'safe' }, { status: 'hit', gained: 100 },
+    { gained: 100 }, { ...out, gained: 100 }, { status: 'safe', gained: 99 }, { status: 'safe', gained: 151 }, { ...out, out: 2 }, { name: '' },
+  ];
+  const bad = [
+    { ...escapeOver, isPrivate: true }, { ...escapeOver, code: 'ABCD2345' },
+    { ...escaping, seed: undefined }, { ...escaping, challenge: undefined }, { ...escaped, seed: 7 }, { ...escaped, challenge: undefined },
+    { ...escapeOver, challenge: 'bee' }, { ...escapeOver, seed: 7 }, { ...escaping, endsAt: 6999 }, { ...escaping, turn: 5 },
+    { ...escaped, endsAt: 1000 }, { ...escapeOver, endsAt: 1001 }, { ...escaping, challenge: 'constructor' },
+    { ...escaping, seed: -1 }, { ...escaping, seed: 2 ** 32 }, { ...escaping, turn: 0 }, { ...escaped, turn: 61 },
+    { ...escaping, seat: 2 }, { ...escaping, players: [escaper(0)] }, { ...escaping, players: [escaper(1), escaper(0)] },
+    { ...escaping, players: [0, 1, 2, 3, 4].map(escaper) },
+    ...badPlayers.flatMap((p) => [
+      { ...escaped, players: two(p) }, { t: 'escape.players', round: R, turn: 1, players: two(p) },
+    ]),
+    { t: 'lobby', mode: 'escape', code: 'ABCD2345', count: 2, isHost: true, expiresAt: 1 },
+  ];
+  for (const m of bad) assert.ok(!isServerMessage(m), json(m));
+  const result = { t: 'escape.result', round: R, turn: 1, win: true, ms: 0 };
+  assert.ok(parseClient(json(result)));
+  for (const m of [{ ms: -1 }, { ms: 6001 }, { ms: 1.5 }, { turn: 0 }, { turn: 61 }, { win: 1 }]) assert.equal(parseClient(json({ ...result, ...m })), null, json(m));
+  for (const t of ['queue.join', 'room.create']) assert.ok(parseClient(json({ t, mode: 'escape' })), t);
 });
 
 test('guess.said và guess.feed: trường nào đi với kết quả nào', () => {

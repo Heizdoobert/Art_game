@@ -1,6 +1,7 @@
-// node scripts/load.js [số client = 200] [puzzle | guess | both]: server thật ở một thread riêng, giờ thật, DB tạm.
+// node scripts/load.js [số client = 200] [puzzle | guess | both | escape]: server thật ở một thread riêng, giờ thật, DB tạm.
 // puzzle (mặc định): mỗi client vẽ 5 giây rồi bấm xong. guess: chơi trọn trận, mỗi lượt vẽ 5 giây rồi mọi người đoán đúng, có cả trò chuyện và cảm xúc.
-// both: chia đôi số client. In độ trễ; có lỗi hoặc có người không chơi được đến cuối thì exit 1.
+// both: chia đôi số client cho hai chế độ đó. escape: chơi trọn trận Thoát nạn, lượt lẻ thắng, lượt chẵn thua cho đến hết mạng.
+// In độ trễ; có lỗi hoặc có người không chơi được đến cuối thì exit 1.
 // Cũng là nơi giữ client và dữ liệu mẫu dùng chung cho test/server.test.js và test/sim.test.js.
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +11,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { WebSocket } from 'ws';
 import { startServer } from '../server/index.js';
 import { GUESS_TWICE_MAX, PROTOCOL_VERSION } from '../shared/config.js';
+import { CHALLENGES, limitAt } from '../shared/escape.js';
 import { isServerMessage } from '../shared/protocol.js';
 
 // Mọi client giả đều đến từ một địa chỉ.
@@ -50,7 +52,7 @@ export function connect(port, { cookie, hello = true, headers = {}, mark = ++mar
     send: (t, rest = {}) => ws.send(JSON.stringify({ t, ...rest })),
     last: (t) => c.log.findLast((m) => m.t === t),
     // Gửi kèm round hiện tại.
-    act: (t, rest = {}) => c.send(t, { round: c.log.findLast((m) => m.t === 'round' || m.t === 'guess.state').round, ...rest }),
+    act: (t, rest = {}) => c.send(t, { round: c.log.findLast((m) => ['round', 'guess.state', 'escape.state'].includes(m.t)).round, ...rest }),
     draw: (n = 3) => strokes(c.mark, n).forEach((op, i) => c.act('draw.set', { i, op })),
     // Message loại `t` kế tiếp, tính từ sau message đã chờ được lần trước.
     wait(t, ok = () => true, ms = 15_000) {
@@ -126,6 +128,7 @@ async function main(count, mode) {
   const relays = [];
   const sentAt = new Map(); // `${round}/${i}` -> lúc người vẽ gửi nét
   const answers = new Map(); // round -> từ, do client vẽ đưa cho các client đoán
+  const judged = []; // gửi escape.result đến lúc thấy mình hết 'playing'
   let finished = 0;
   const failures = [];
 
@@ -196,11 +199,50 @@ async function main(count, mode) {
     finished++;
   }
 
+  // Trận Thoát nạn: lượt lẻ thắng, lượt chẵn thua, nên hết ba mạng cùng lúc ở lượt 6.
+  async function escape(c) {
+    c.send('queue.join', { mode: 'escape' });
+    let score = 0;
+    let s;
+    for (let pingId = 0; ; pingId++) {
+      s = await c.wait('escape.state', (m) => m.phase !== 'result', pingId ? 15_000 : 60_000);
+      if (s.phase === 'over') break;
+      const { turn, seat, startsAt, challenge } = s;
+      if (s.players[seat].out !== null) continue;
+      const sent = performance.now();
+      c.send('ping', { id: pingId });
+      const pong = await c.wait('pong', (m) => m.id === pingId);
+      const got = performance.now();
+      pings.push(got - sent);
+      const serverNow = () => pong.now + performance.now() - got; // chậm hơn server một chiều mạng, nên không gửi sớm
+      const limit = limitAt(turn);
+      // Ong đáp đòi 75% giờ, nên 60-90% thôi chưa chắc qua được minMs.
+      const at = Math.max(limit * (0.6 + 0.3 * Math.random()), CHALLENGES[challenge].minMs(limit) + 100);
+      await sleep(startsAt + at - serverNow());
+      const win = turn % 2 === 1;
+      const ms = Math.min(limit, Math.round(serverNow() - startsAt));
+      if (win) score += 100 + Math.round((50 * (limit - ms)) / limit);
+      const t = performance.now();
+      c.act('escape.result', { turn, win, ms });
+      await c.wait('escape.players', (m) => m.turn === turn && m.players[seat].status !== 'playing');
+      judged.push(performance.now() - t);
+    }
+    const me = s.players[s.seat];
+    if (s.turn !== 6 || me.score !== score || me.lives !== 0 || me.out !== 6) {
+      c.problems.push(`trận sai: lượt ${s.turn}, điểm ${me.score}/${score}, mạng ${me.lives}, out ${me.out}`);
+    }
+    const key = `escape ${s.players.length}`;
+    layouts[key] = (layouts[key] ?? 0) + 1 / s.players.length;
+    c.problems.push(...c.log.filter((m) => m.t === 'error').map((m) => `error ${m.code}`));
+    if (c.problems.length) throw new Error(c.problems[0]);
+    finished++;
+  }
+
   const start = performance.now();
   const clients = (await Promise.all(Array.from({ length: count }, () => connect(port).catch((e) => { failures.push(e.message); }))))
     .filter(Boolean);
   console.log(`${clients.length}/${count} client kết nối trong ${Math.round(performance.now() - start)} ms`);
-  await Promise.all(clients.map((c, i) => (mode === 'guess' || (mode === 'both' && i % 2) ? guess : play)(c).catch((e) => failures.push(e.message))));
+  await Promise.all(clients.map((c, i) => (mode === 'escape' ? escape : mode === 'guess' || (mode === 'both' && i % 2) ? guess : play)(c).catch((e) => failures.push(e.message))));
   clients.forEach((c) => c.ws.close());
   worker.postMessage('stop');
   await new Promise((resolve) => worker.once('exit', resolve));
@@ -210,6 +252,7 @@ async function main(count, mode) {
   if (pings.length) console.log(`ping -> pong:             ${percentiles(pings)}`);
   if (reveals.length) console.log(`người cuối xong -> reveal: ${percentiles(reveals)}`);
   if (relays.length) console.log(`nét -> người đoán:        ${percentiles(relays)}`);
+  if (judged.length) console.log(`kết quả -> trạng thái:    ${percentiles(judged)}`);
   console.log(`lỗi: ${failures.length}${failures.length ? ` (${[...new Set(failures)].slice(0, 5).join('; ')})` : ''}`);
   if (finished !== count || failures.length) process.exitCode = 1;
 }
@@ -221,9 +264,9 @@ if (!isMainThread && workerData?.loadTestRoot) {
 } else if (import.meta.main) {
   const count = Number(process.argv[2] ?? 200);
   const mode = process.argv[3] ?? 'puzzle';
-  if (Number.isInteger(count) && count > 0 && ['puzzle', 'guess', 'both'].includes(mode)) await main(count, mode);
+  if (Number.isInteger(count) && count > 0 && ['puzzle', 'guess', 'both', 'escape'].includes(mode)) await main(count, mode);
   else {
-    console.error('Cách dùng: node scripts/load.js [số client] [puzzle | guess | both]');
+    console.error('Cách dùng: node scripts/load.js [số client] [puzzle | guess | both | escape]');
     process.exitCode = 1;
   }
 }

@@ -1,4 +1,8 @@
-// Lọc chữ trong khung chat của Vẽ & đoán. Chữ vào đã qua parseClient nên dài tối đa MAX_GUESS_LENGTH.
+// Khung chat của Vẽ & đoán và Thoát nạn: lọc chữ, giữ các mục cuối. Chữ vào đã qua parseClient nên dài tối đa MAX_GUESS_LENGTH.
+
+import { FEED_KEEP } from '../shared/config.js';
+
+export const keep = (list, item) => { if (list.push(item) > FEED_KEEP) list.shift(); };
 
 // Tách thành từng chữ cái không dấu, kèm số thứ tự từ và các dấu của nó. Chữ và số liền nhau là hai từ.
 function lettersOf(text) {

@@ -1,15 +1,19 @@
 import {
-  FEED_KEEP, GUESS_HINTS, GUESS_LAYOUT, GUESS_MAX_PLAYERS, GUESS_TWICE_MAX, LANGS, MAX_GUESS_LENGTH, MAX_MESSAGE_BYTES,
-  MAX_NAME_LENGTH, MAX_OPS, MODES, REACTIONS, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, TOPICS,
+  ESCAPE_LIVES, ESCAPE_MAX_PLAYERS, ESCAPE_MAX_TURNS, ESCAPE_TIME_MS, FEED_KEEP, GUESS_HINTS, GUESS_LAYOUT, GUESS_MAX_PLAYERS, GUESS_TWICE_MAX,
+  LANGS, MAX_GUESS_LENGTH, MAX_MESSAGE_BYTES, MAX_NAME_LENGTH, MAX_OPS, MODES, REACTIONS, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, TOPICS,
 } from './config.js';
+import { CHALLENGES, limitAt } from './escape.js';
 import { isLayout } from './layouts.js';
 import { isOp, isOps } from './ops.js';
 
-export const STATES = ['idle', 'queued', 'lobby', 'starting', 'drawing', 'closing', 'reveal', 'guessing'];
+export const STATES = ['idle', 'queued', 'lobby', 'starting', 'drawing', 'closing', 'reveal', 'guessing', 'escaping'];
 export const PEER_STATUSES = ['drawing', 'done', 'offline', 'left'];
 export const GUESS_PHASES = ['pick', 'draw', 'result', 'over'];
 export const GUESS_STATUSES = ['drawing', 'guessing', 'solved', 'offline', 'left'];
 export const GUESS_RESULTS = ['wrong', 'close', 'right', 'chat', 'react'];
+export const ESCAPE_PHASES = ['play', 'result', 'over'];
+// Lấy mục đúng đầu tiên. safe, hit: lượt này đã thoát, đã dính.
+export const ESCAPE_STATUSES = ['left', 'out', 'offline', 'safe', 'hit', 'playing'];
 export const PARTNERS = ['live', 'saved', 'seed'];
 export const PIECE_KINDS = ['live', 'left', 'saved', 'seed', 'removed'];
 export const HALF_STATES = ['none', 'can_save', 'saved'];
@@ -33,6 +37,7 @@ const time = int(0);
 const seat = int(0, 3);
 const guessSeat = int(0, GUESS_MAX_PLAYERS - 1);
 const mode = oneOf(MODES);
+const escapeTurn = int(1, ESCAPE_MAX_TURNS);
 
 // Đúng các trường trong `shape`, không thiếu, không thừa.
 const isShape = (v, shape) =>
@@ -82,6 +87,8 @@ const CLIENT = {
   'guess.say': { round: isRoundId, text: guessText },
   'guess.react': { round: isRoundId, i: int(0, REACTIONS - 1) },
   'guess.block': { round: isRoundId, seat: guessSeat },
+  // `round` là mã của cả trận; `ms` tính từ startsAt.
+  'escape.result': { round: isRoundId, turn: escapeTurn, win: bool, ms: int(0, ESCAPE_TIME_MS) },
 };
 
 const peers = (v) =>
@@ -102,6 +109,18 @@ const hintShape = {
   step: int(0, GUESS_HINTS), topic: orNull(oneOf(TOPICS)), ...Object.fromEntries(LANGS.map((lang) => [lang, shownLetters])),
 };
 const isHint = (v) => isShape(v, hintShape) && (v.topic === null) === (v.step === 0);
+
+const escapePlayers = (v) =>
+  array(v) && v.length >= 2 && v.length <= ESCAPE_MAX_PLAYERS &&
+  v.every((p, i) => isShape(p, {
+    seat: (n) => n === i, score: int(0), gained: int(0, 150), lives: int(0, ESCAPE_LIVES),
+    out: orNull(int(0, ESCAPE_MAX_TURNS)), status: oneOf(ESCAPE_STATUSES), name: opt(nameText),
+  }) && escapePlayerFits(p));
+const escapePlayerFits = ({ gained, lives, out, status }) =>
+  (status === 'left' || (status === 'out' ? out !== null && lives === 0 : out === null && lives > 0)) &&
+  (gained === 0 || gained >= 100) &&
+  (status === 'safe' ? gained > 0 : !['hit', 'playing', 'out'].includes(status) || gained === 0);
+const outFits = (m) => m.players.every((p) => p.out === null || p.out <= m.turn);
 
 const saidShape = {
   round: isRoundId, seat: guessSeat, result: oneOf(GUESS_RESULTS),
@@ -143,6 +162,11 @@ const SERVER = {
   'guess.set': { round: isRoundId, i: int(0, MAX_OPS - 1), op: (v) => isOp(v, GUESS_LAYOUT) },
   'guess.trim': { round: isRoundId, n: int(0, MAX_OPS) },
   'guess.sync': { round: isRoundId, ops: (v) => isOps(v, GUESS_LAYOUT) },
+  'escape.state': {
+    round: isRoundId, turn: escapeTurn, seat, phase: oneOf(ESCAPE_PHASES), startsAt: time, endsAt: time, isPrivate: bool, code: opt(isRoomCode),
+    players: escapePlayers, challenge: opt((v) => typeof v === 'string' && Object.hasOwn(CHALLENGES, v)), seed: opt(int(0, 2 ** 32 - 1)),
+  },
+  'escape.players': { round: isRoundId, turn: escapeTurn, players: escapePlayers },
   'guess.said': saidShape,
   'guess.feed': {
     round: isRoundId, items: (v) => array(v) && v.length <= FEED_KEEP && v.every((m) => isShape(m, saidShape) && saidFits(m)),
@@ -154,7 +178,7 @@ const roomFits = (m) => m.mode === 'guess' || m.count <= 4;
 const EXTRA = {
   searching: (m) => m.mode === 'puzzle' || m.savedAt === null,
   matched: roomFits,
-  lobby: (m) => roomFits(m) && (m.names !== undefined) === (m.mode === 'guess') &&
+  lobby: (m) => roomFits(m) && (m.names !== undefined) === (m.mode !== 'puzzle') &&
     (m.names === undefined || (m.names.length === m.count && m.names.every(orNull(nameText)))),
   'guess.said': saidFits,
   // Trường nào có mặt là do pha và vai quyết định: từ và lựa chọn không thể lọt vào message của người đoán.
@@ -170,6 +194,13 @@ const EXTRA = {
       has('mask', phase === 'draw' && !draws) && has('hint', phase === 'draw') &&
       has('ops', phase === 'draw' || phase === 'result');
   },
+  // `seed` chỉ có khi đang chơi, và chỉ của lượt này.
+  'escape.state': (m) =>
+    outFits(m) && m.seat < m.players.length && (m.code !== undefined) === m.isPrivate &&
+    (m.challenge !== undefined) === (m.phase !== 'over') && (m.seed !== undefined) === (m.phase === 'play') &&
+    (m.phase === 'play' ? m.endsAt - m.startsAt === limitAt(m.turn)
+      : m.phase === 'result' ? m.startsAt < m.endsAt : m.startsAt === m.endsAt),
+  'escape.players': outFits,
   round: (m) =>
     m.seat < m.layout && m.startsAt < m.endsAt && (m.partner === 'live' || m.layout === 2) &&
     (m.ops === undefined || isOps(m.ops, m.layout)),
