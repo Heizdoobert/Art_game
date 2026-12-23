@@ -14,10 +14,14 @@ Có hai chế độ, mỗi chế độ ghép người riêng.
 
 **Vẽ & đoán**
 
-- 2–4 người lạ, hoặc phòng riêng 2–8 người. Mỗi người vẽ một lượt; những người khác thấy nét ngay và gõ câu đoán.
-- Người vẽ có 10 giây chọn 1 trong 3 từ, rồi 60 giây để vẽ. Đoán bằng tiếng Việt hoặc tiếng Anh đều được, có dấu hay không cũng được.
+- 2–4 người lạ, hoặc phòng riêng 2–8 người. Bắt đầu với 2–3 người thì mỗi người vẽ hai lượt, từ 4 người thì một lượt; những người khác thấy nét ngay và gõ câu đoán.
+- Người vẽ có 10 giây chọn 1 trong 3 từ, rồi 60 giây để vẽ. Đoán bằng tiếng Việt hoặc tiếng Anh đều được, gõ thiếu dấu cũng được, gõ sai dấu thì chỉ tính là gần đúng.
+- Cứ 10 giây có thêm một gợi ý: chủ đề, rồi dần dần một số chữ cái, không bao giờ quá nửa.
+- Phòng riêng: đặt được biệt danh, và liên kết vẫn vào được khi trận đang diễn ra.
 - Đoán đúng được 50–100 điểm, càng sớm càng nhiều. Người vẽ được tối đa 100 điểm, theo tỉ lệ người đoán đúng.
-- Câu đoán sai chỉ hiện chữ trong phòng riêng. Chữ của câu đúng, gần đúng hoặc có chứa đáp án không bao giờ hiện cho người khác.
+- Đoán và trò chuyện chung một khung chat, mở suốt trận, kèm 4 cảm xúc nhanh. Câu đoán sai hiện cho cả phòng, ở phòng riêng lẫn phòng người lạ. Chữ của câu đúng, gần đúng hoặc có chứa đáp án không bao giờ đến người chưa đoán ra.
+- Trong lúc vẽ, người vẽ và người đã đoán đúng nói chuyện riêng với nhau; người chưa đoán ra chỉ thấy khi hết lượt.
+- Câu có liên kết, email hoặc dãy từ 8 chữ số trở lên bị từ chối.
 - Chặn được người cùng trận: hai bên không bị ghép với nhau nữa. Một mình thì chờ tiếp, chế độ này không có tranh lưu sẵn.
 
 **Chung**
@@ -145,7 +149,7 @@ Không có tài khoản, không hỏi tên hay email. Trình duyệt giữ một
 | Nửa tranh đã lưu để ghép cho người chơi lẻ | Đến khi tác giả rút hoặc gỡ, hoặc người vận hành xóa |
 | Báo cáo (mảnh, lý do, thời điểm, người báo) | Hơn 90 ngày thì xóa. Tranh đang ẩn vẫn ẩn cho đến khi người vận hành xử lý |
 | Chặn người chơi (ai chặn ai) | Đến khi một trong hai người chơi bị xóa |
-| Chế độ Vẽ & đoán: từ, nét vẽ, câu đoán, điểm | Chỉ trong RAM đến khi phòng đóng, không ghi xuống database hay log. Chế độ này chỉ lưu việc chặn |
+| Chế độ Vẽ & đoán: từ, nét vẽ, câu đoán, trò chuyện, điểm | Chỉ trong RAM đến khi phòng đóng, không ghi xuống database hay log. Chế độ này chỉ lưu việc chặn |
 | Địa chỉ IP | Chỉ trong RAM để giới hạn tần suất, không ghi xuống database hay log |
 
 Việc dọn dữ liệu cũ chạy lúc server khởi động và mỗi ngày một lần. Ai có link đều xem được tranh; không có trang liệt kê tranh. Ảnh người khác đã tải về thì không thu hồi được. Mất cookie thì không còn gỡ hay rút được.
