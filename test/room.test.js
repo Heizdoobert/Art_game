@@ -498,17 +498,17 @@ test('không ai giữ seat cũ qua nhiều lần rematch ở mọi cỡ phòng',
   }
 });
 
-test('rematch còn 1 phiếu: chỉ người bỏ phiếu bị báo, người khác xem tiếp tới hết 5 phút', () => {
+test('rematch còn 1 phiếu: chỉ xóa phiếu, mọi người xem tiếp tới hết 5 phút', () => {
   const w = revealed(4);
   const [a, b] = w.ids;
   w.advance(60_000);
   w.act(a, 'rematch');
   w.advance(REMATCH_MS);
-  assert.deepEqual(w.last(a), { t: 'idle', reason: 'rematch_failed' });
-  assert.equal(w.last(b, 'rematch').votes, 0);
+  for (const id of [a, b]) assert.deepEqual([w.last(id).t, w.last(id).votes, w.last(id).of], ['rematch', 0, 4]);
+  assert.deepEqual(w.exits, []);
   assert.equal(w.room.state, 'reveal');
   w.act(b, 'rematch'); // cửa sổ mới
-  assert.deepEqual(w.last(b), { t: 'rematch', votes: 1, of: 3, deadline: w.time + REMATCH_MS });
+  assert.deepEqual(w.last(b), { t: 'rematch', votes: 1, of: 4, deadline: w.time + REMATCH_MS });
   w.advance(REMATCH_MS);
   w.advance(REVEAL_KEEP_MS - 60_000 - 2 * REMATCH_MS - 1);
   assert.equal(w.room.state, 'reveal');
@@ -527,8 +527,7 @@ test('rematch: rời lúc bỏ phiếu thì xét lại ngay', () => {
   const v = revealed(2);
   v.act(v.ids[0], 'rematch');
   v.say(v.ids[1], 'room.leave');
-  assert.deepEqual(v.last(v.ids[0]), { t: 'idle', reason: 'rematch_failed' });
-  v.gone();
+  assert.deepEqual([v.last(v.ids[0]).votes, v.room.state], [0, 'reveal']);
 
   const u = revealed(3);
   u.act(u.ids[0], 'rematch');
@@ -575,7 +574,7 @@ test('rematch: vừa chặn nhau thì không vào chung vòng mới', () => {
   const v = revealed(2);
   assert.ok(v.store.block(v.last(v.ids[0], 'round').round, v.ids[0], v.seat(v.ids[1])));
   v.ids.forEach((id) => v.act(id, 'rematch'));
-  v.gone();
+  assert.deepEqual([v.room.state, v.exits], ['reveal', []]);
 });
 
 // --- Nửa đã lưu ---

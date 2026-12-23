@@ -1,5 +1,6 @@
 import {
-  GUESS_LAYOUT, GUESS_MAX_PLAYERS, LANGS, MAX_GUESS_LENGTH, MAX_MESSAGE_BYTES, MAX_OPS, MODES, ROOM_CODE_CHARS, ROOM_CODE_LENGTH,
+  FEED_KEEP, GUESS_HINTS, GUESS_LAYOUT, GUESS_MAX_PLAYERS, GUESS_TWICE_MAX, LANGS, MAX_GUESS_LENGTH, MAX_MESSAGE_BYTES,
+  MAX_NAME_LENGTH, MAX_OPS, MODES, REACTIONS, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, TOPICS,
 } from './config.js';
 import { isLayout } from './layouts.js';
 import { isOp, isOps } from './ops.js';
@@ -8,7 +9,7 @@ export const STATES = ['idle', 'queued', 'lobby', 'starting', 'drawing', 'closin
 export const PEER_STATUSES = ['drawing', 'done', 'offline', 'left'];
 export const GUESS_PHASES = ['pick', 'draw', 'result', 'over'];
 export const GUESS_STATUSES = ['drawing', 'guessing', 'solved', 'offline', 'left'];
-export const GUESS_RESULTS = ['wrong', 'close', 'right'];
+export const GUESS_RESULTS = ['wrong', 'close', 'right', 'chat', 'react'];
 export const PARTNERS = ['live', 'saved', 'seed'];
 export const PIECE_KINDS = ['live', 'left', 'saved', 'seed', 'removed'];
 export const HALF_STATES = ['none', 'can_save', 'saved'];
@@ -16,7 +17,7 @@ export const HALF_STATES = ['none', 'can_save', 'saved'];
 // rematch_missed: người khác chơi tiếp mà mình không bỏ phiếu; expired: phòng riêng hoặc reveal hết hạn.
 export const IDLE_REASONS = ['cancelled', 'replaced', 'rematch_failed', 'rematch_missed', 'expired'];
 export const ERROR_CODES = [
-  'version', 'bad_message', 'bad_op', 'wrong_state', 'rate_limited', 'room_unavailable', // WebSocket
+  'version', 'bad_message', 'bad_op', 'wrong_state', 'rate_limited', 'room_unavailable', 'not_allowed', // WebSocket
   'bad_request', 'forbidden', 'not_found', // chỉ HTTP, cùng 'rate_limited'
 ];
 export const REPORT_REASONS = ['sexual', 'hate', 'harassment', 'personal_info', 'other'];
@@ -52,6 +53,13 @@ const guessText = (v) => {
   const { length } = v.trim().normalize('NFC');
   return length >= 1 && length <= MAX_GUESS_LENGTH;
 };
+// Biệt danh: phải nhìn thấy được. \uFE0F chỉ chọn kiểu vẽ của emoji nên được phép.
+const nameText = (v) => {
+  if (typeof v !== 'string') return false;
+  const name = v.trim().normalize('NFC');
+  return [...name].length <= MAX_NAME_LENGTH && /[\p{L}\p{N}\p{P}\p{S}]/u.test(name) &&
+    !/[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u.test(name.replaceAll('\uFE0F', ''));
+};
 const promptId = match(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
 const CLIENT = {
@@ -59,8 +67,8 @@ const CLIENT = {
   ping: { id: int(0) },
   'queue.join': { mode: opt(mode) },
   'queue.leave': {},
-  'room.create': { mode: opt(mode) },
-  'room.join': { code: isRoomCode },
+  'room.create': { mode: opt(mode), name: opt(nameText) },
+  'room.join': { code: isRoomCode, name: opt(nameText) },
   'room.start': {},
   'room.leave': {},
   // Nội dung op cần layout, nên phòng chơi kiểm tra bằng setOp / cleanOps.
@@ -72,6 +80,7 @@ const CLIENT = {
   rematch: { round: isRoundId },
   'guess.pick': { round: isRoundId, i: int(0, 2) },
   'guess.say': { round: isRoundId, text: guessText },
+  'guess.react': { round: isRoundId, i: int(0, REACTIONS - 1) },
   'guess.block': { round: isRoundId, seat: guessSeat },
 };
 
@@ -82,15 +91,34 @@ const peers = (v) =>
 
 const guessPlayers = (v) =>
   array(v) && v.length >= 2 && v.length <= GUESS_MAX_PLAYERS &&
-  v.every((p, i) => isShape(p, { seat: (n) => n === i, score: int(0), gained: int(0, 100), status: oneOf(GUESS_STATUSES) }));
+  v.every((p, i) => isShape(p, {
+    seat: (n) => n === i, score: int(0), gained: int(0, 100), status: oneOf(GUESS_STATUSES), name: opt(nameText),
+  }));
 const letters = (v) => array(v) && v.length > 0 && v.every(int(1, 80));
+const turnNumber = int(1, GUESS_MAX_PLAYERS + GUESS_TWICE_MAX); // những người đầu trận có thể vẽ hai lượt
+const shownLetters = (v) =>
+  array(v) && v.every((x) => array(x) && x.length === 2 && int(0, 80)(x[0]) && typeof x[1] === 'string' && /^[\p{L}\p{N}]$/u.test(x[1]));
+const hintShape = {
+  step: int(0, GUESS_HINTS), topic: orNull(oneOf(TOPICS)), ...Object.fromEntries(LANGS.map((lang) => [lang, shownLetters])),
+};
+const isHint = (v) => isShape(v, hintShape) && (v.topic === null) === (v.step === 0);
+
+const saidShape = {
+  round: isRoundId, seat: guessSeat, result: oneOf(GUESS_RESULTS),
+  text: opt(guessText), i: opt(int(0, REACTIONS - 1)), aside: opt((v) => v === true),
+};
+// wrong và chat luôn có chữ; close và right chỉ có chữ khi người nhận được thấy; react chỉ có i.
+const saidFits = ({ result, text, i, aside }) =>
+  (i !== undefined) === (result === 'react') &&
+  (text !== undefined ? result !== 'react' : ['close', 'right', 'react'].includes(result)) &&
+  (aside === undefined || result === 'chat');
 
 const SERVER = {
   welcome: { now: time, state: oneOf(STATES) },
   pong: { id: int(0), now: time },
   searching: { mode, since: time, savedAt: orNull(time) }, // null: kho chưa có nửa nào
   matched: { mode, count: int(2, GUESS_MAX_PLAYERS), startsAt: time },
-  lobby: { mode, code: isRoomCode, count: int(1, GUESS_MAX_PLAYERS), isHost: bool, expiresAt: time },
+  lobby: { mode, code: isRoomCode, count: int(1, GUESS_MAX_PLAYERS), isHost: bool, expiresAt: time, names: opt(array) },
   round: {
     round: isRoundId, layout: isLayout, seat, prompt: shape(texts),
     startsAt: time, endsAt: time, partner: oneOf(PARTNERS), ops: opt(array),
@@ -104,16 +132,21 @@ const SERVER = {
   idle: { reason: oneOf(IDLE_REASONS) },
   error: { code: oneOf(ERROR_CODES) },
   'guess.state': {
-    round: isRoundId, turn: int(1, GUESS_MAX_PLAYERS), turns: int(1, GUESS_MAX_PLAYERS), seat: guessSeat, drawer: orNull(guessSeat),
-    phase: oneOf(GUESS_PHASES), startsAt: time, endsAt: time, isPrivate: bool, players: guessPlayers,
-    choices: opt((v) => array(v) && v.length === 3 && v.every(shape(texts))), word: opt(orNull(shape(texts))),
-    mask: opt(shape(Object.fromEntries(LANGS.map((lang) => [lang, letters])))), ops: opt((v) => isOps(v, GUESS_LAYOUT)),
+    round: isRoundId, turn: turnNumber, turns: turnNumber, seat: guessSeat, drawer: orNull(guessSeat),
+    phase: oneOf(GUESS_PHASES), startsAt: time, endsAt: time, isPrivate: bool, code: opt(isRoomCode), players: guessPlayers,
+    choices: opt((v) => array(v) && v.length === 3 && v.every(shape(texts))), word: opt(shape(texts)),
+    mask: opt(shape(Object.fromEntries(LANGS.map((lang) => [lang, letters])))), hint: opt(isHint),
+    ops: opt((v) => isOps(v, GUESS_LAYOUT)),
   },
+  'guess.hint': { round: isRoundId, hint: isHint },
   'guess.players': { round: isRoundId, players: guessPlayers },
   'guess.set': { round: isRoundId, i: int(0, MAX_OPS - 1), op: (v) => isOp(v, GUESS_LAYOUT) },
   'guess.trim': { round: isRoundId, n: int(0, MAX_OPS) },
   'guess.sync': { round: isRoundId, ops: (v) => isOps(v, GUESS_LAYOUT) },
-  'guess.said': { round: isRoundId, seat: guessSeat, result: oneOf(GUESS_RESULTS), text: opt(guessText) },
+  'guess.said': saidShape,
+  'guess.feed': {
+    round: isRoundId, items: (v) => array(v) && v.length <= FEED_KEEP && v.every((m) => isShape(m, saidShape) && saidFits(m)),
+  },
 };
 
 // Các ràng buộc giữa nhiều trường
@@ -121,18 +154,20 @@ const roomFits = (m) => m.mode === 'guess' || m.count <= 4;
 const EXTRA = {
   searching: (m) => m.mode === 'puzzle' || m.savedAt === null,
   matched: roomFits,
-  lobby: roomFits,
+  lobby: (m) => roomFits(m) && (m.names !== undefined) === (m.mode === 'guess') &&
+    (m.names === undefined || (m.names.length === m.count && m.names.every(orNull(nameText)))),
+  'guess.said': saidFits,
   // Trường nào có mặt là do pha và vai quyết định: từ và lựa chọn không thể lọt vào message của người đoán.
   'guess.state': (m) => {
     const { phase } = m;
     const draws = m.seat === m.drawer;
     const has = (k, when) => (m[k] !== undefined) === when;
-    return m.turn <= m.turns && m.seat < m.players.length &&
+    return m.turn <= m.turns && has('code', m.isPrivate) && m.seat < m.players.length &&
       (phase === 'over' ? m.drawer === null && m.startsAt === m.endsAt
         : m.drawer !== null && m.drawer < m.players.length && m.startsAt < m.endsAt) &&
       has('choices', phase === 'pick' && draws) &&
-      has('word', phase === 'result' || (phase === 'draw' && draws)) && (m.word !== null || phase === 'result') &&
-      has('mask', phase === 'draw' && !draws) &&
+      has('word', phase === 'result' || (phase === 'draw' && draws)) &&
+      has('mask', phase === 'draw' && !draws) && has('hint', phase === 'draw') &&
       has('ops', phase === 'draw' || phase === 'result');
   },
   round: (m) =>

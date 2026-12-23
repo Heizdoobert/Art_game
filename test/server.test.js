@@ -371,9 +371,10 @@ test('phòng riêng: vào bằng mã, mã sai và phòng đang chơi cùng một
   const w = await boot(t, { clock: fast(), limits: { codes: { burst: 3, every: 1e9 } } });
   const [a, b, c] = await Promise.all([w.join(), w.join(), w.join()]);
   a.send('room.create');
+  const { code: old } = await a.wait('lobby');
+  a.send('room.create'); // rời sảnh cũ
   const { code: room } = await a.wait('lobby');
-  a.send('room.create');
-  assert.equal((await a.wait('error')).code, 'wrong_state');
+  assert.ok(room !== old && w.app.hub.stats().rooms === 1);
   b.send('queue.join');
   await b.wait('searching');
   b.send('room.join', { code: room });

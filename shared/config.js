@@ -1,6 +1,6 @@
 // Số khởi điểm, chỉnh sau khi chơi thử. Mọi thời lượng tính bằng ms.
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export const MODES = ['puzzle', 'guess']; // ghép tranh, vẽ & đoán; client không gửi thì là puzzle
 
@@ -28,11 +28,18 @@ export const REMATCH_MS = 15_000;
 export const GUESS_LAYOUT = 4; // khung vẽ là một mảnh của layout 4
 export const GUESS_PICK_MS = 10_000;
 export const GUESS_DRAW_MS = 60_000;
-export const GUESS_RESULT_MS = 5_000;
+export const GUESS_RESULT_MS = 8_000;
 export const GUESS_MAX_PLAYERS = 8; // phòng riêng; ghép ngẫu nhiên vẫn tối đa 4
-export const MAX_GUESS_LENGTH = 40;
+export const MAX_GUESS_LENGTH = 80;
+export const REACTIONS = 4; // số cảm xúc nhanh
+export const FEED_KEEP = 40; // số mục khung chat gửi lại khi nối lại
+export const GUESS_TWICE_MAX = 3; // trận bắt đầu với tối đa chừng này người thì mỗi người vẽ hai lượt
+export const GUESS_HINT_MS = 10_000;
+export const GUESS_HINTS = 5; // chủ đề, rồi 4 lần thêm chữ cái
+export const TOPICS = ['animal', 'food', 'object', 'clothing', 'place', 'nature', 'job', 'activity', 'vehicle'];
 
 // Phòng riêng
+export const MAX_NAME_LENGTH = 16;
 export const LOBBY_TTL_MS = 15 * 60_000;
 export const ROOM_CODE_LENGTH = 8;
 export const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // bỏ 0 O 1 I L

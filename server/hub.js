@@ -7,6 +7,7 @@ import {
 } from '../shared/config.js';
 import { parseClient } from '../shared/protocol.js';
 import { pathOf } from './http.js';
+import { isForbidden } from './chat.js';
 import { createGuess } from './guess.js';
 import { createBucket, createLimiter } from './limits.js';
 import { planRooms } from './matchmaker.js';
@@ -155,42 +156,44 @@ export function createHub({ store, prompts, words, access, clock, limits, log })
 
   // --- Message ---
 
-  // Muốn sang chỗ khác: đang ở màn cuối (reveal, xếp hạng) thì tự rời, còn đang chơi thì không cho.
+  // Muốn sang chỗ khác: đang ở sảnh hay màn cuối (reveal, xếp hạng) thì tự rời, còn đang chơi thì không cho.
   function free(id) {
     const r = roomOf.get(id);
-    if (r?.room.finished) run(r, (room) => room.message(id, { t: 'room.leave' }));
+    if (r && (r.room.finished || r.room.state === 'lobby')) run(r, (room) => room.message(id, { t: 'room.leave' }));
     if (!roomOf.has(id)) return true;
     error(id, 'wrong_state');
     return false;
   }
 
-  function joinCode(conn, code) {
+  function joinCode(conn, code, name) {
     const { id } = conn;
     if (!playerCodes(id) || !addressCodes(conn.address)) return error(id, 'rate_limited');
     const target = codes.get(code);
     // Tải lại trang /r/CODE khi đang ở chính phòng đó.
-    if (target && target === roomOf.get(id)) return run(target, (room) => room.join(id));
+    if (target && target === roomOf.get(id)) return run(target, (room) => room.join(id, name));
     // Rời reveal trước khi biết mã có dùng được không, để cách trả lời không lộ lý do.
     if (!free(id)) return;
-    if (!target || !run(target, (room) => room.join(id))) return error(id, 'room_unavailable');
+    if (!target || !run(target, (room) => room.join(id, name))) return error(id, 'room_unavailable');
     enterRoom(target, id);
   }
 
   function handle(conn, m) {
     const { id } = conn;
     const r = roomOf.get(id);
+    const name = m.name?.trim().normalize('NFC');
     if (m.t === 'ping') write(conn, { t: 'pong', id: m.id, now: now() });
     else if (m.t === 'hello') error(id, 'wrong_state');
     else if (['queue.join', 'room.create', 'room.join', 'rematch'].includes(m.t) && !starts(conn.address)) error(id, 'rate_limited');
+    else if (name && isForbidden(name)) error(id, 'not_allowed');
     else if (m.t === 'queue.join') {
       const { mode = 'puzzle' } = m;
       const q = queue.get(id);
       if (q?.mode === mode) enqueue(id, mode, q.since);
       else if (free(id)) enqueue(id, mode, now()); // đang chờ ở chế độ kia thì chuyển sang
     } else if (m.t === 'room.create') {
-      if (free(id)) openRoom(m.mode ?? 'puzzle', { players: [{ id }], code: newCode() });
-    } else if (m.t === 'room.join') joinCode(conn, m.code);
-    else if (m.t === 'guess.say' && !guesses(id)) error(id, 'rate_limited');
+      if (free(id)) openRoom(m.mode ?? 'puzzle', { players: [{ id, name }], code: newCode() });
+    } else if (m.t === 'room.join') joinCode(conn, m.code, name);
+    else if ((m.t === 'guess.say' || m.t === 'guess.react') && !guesses(id)) error(id, 'rate_limited');
     else if (r) run(r, (room) => room.message(id, m));
     else if (m.t === 'queue.leave' && queue.delete(id)) send(id, { t: 'idle', reason: 'cancelled' });
     else if (m.round === undefined) error(id, 'wrong_state'); // có `round` là message đến muộn: bỏ qua

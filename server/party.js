@@ -6,18 +6,20 @@
 //   onExit(id, since)  người này không còn thuộc phòng; có `since` thì đưa lại vào hàng đợi với mốc chờ đó
 //   onClose()          phòng đã hết người và không còn timer; luôn đến sau onExit cuối cùng
 //   onError(err) }     lỗi store; phòng vẫn chạy tiếp
-// options: { players: [{id, since}], code }. Người chơi ban đầu coi như đang kết nối.
+// options: { players: [{id, since, name}], code }; `name` chỉ có ở phòng riêng. Người chơi ban đầu coi như đang kết nối.
 // game: { mode, max, last: tên trạng thái cuối (nơi bỏ phiếu), và:
 //   start(here)        đếm ngược xong, còn ít nhất 2 người
 //   resend(p)          gửi lại toàn bộ trạng thái đang chơi
 //   changed(p)         p rời hoặc đổi kết nối khi đang chơi hay ở màn cuối
 //   act(p, m)          message có `round`; trả false thì báo wrong_state
-//   closed() }         phòng hết người: dọn timer riêng
+//   closed()           phòng hết người: dọn timer riêng
+//   names              true: gửi biệt danh trong `lobby`
+//   admit?(id) }       có thì phòng riêng nhận người đến khi đóng: trả người chơi (cũ hoặc mới) để vào giữa trận, hoặc null
 import { COUNTDOWN_MS, LOBBY_TTL_MS, REMATCH_MS, REVEAL_KEEP_MS } from '../shared/config.js';
 
 export function createParty(deps, { players, code = null }, game) {
   const { store, now, send, onExit, onClose, onError } = deps;
-  // Người còn thuộc phòng, theo thứ tự vào: id -> { id, since, online, offlineAt, left, voted, và phần riêng của chế độ }
+  // Người còn thuộc phòng, theo thứ tự vào: id -> { id, since, online, offlineAt, left, voted, name, và phần riêng của chế độ }
   const members = new Map();
   let state;
   let timer; // mốc kế tiếp của trạng thái hiện tại
@@ -42,13 +44,15 @@ export function createParty(deps, { players, code = null }, game) {
   const isBlocked = (a, b) => tryStore(() => store.isBlocked(a, b), true);
   const inGame = () => !['lobby', 'starting', 'closed'].includes(state);
 
-  const add = ({ id, since }) => members.set(id, { id, since, online: true, left: false, voted: false });
+  const add = ({ id, since, name }) => members.set(id, { id, since, name, online: true, left: false, voted: false });
 
   // Đưa một người ra khỏi phòng. Có `since` thì họ về hàng đợi, không phải về trang đầu.
   function drop(p, reason, since) {
     members.delete(p.id);
     p.left = true;
     if (since === undefined) tell(p, { t: 'idle', reason });
+    p.online = false;
+    p.offlineAt = now();
     onExit(p.id, since);
     if (members.size) return;
     deps.clearTimeout(timer);
@@ -63,7 +67,10 @@ export function createParty(deps, { players, code = null }, game) {
   // Chủ phòng là người vào sớm nhất đang kết nối.
   const host = () => online()[0];
   const tellLobby = (p) =>
-    tell(p, { t: 'lobby', mode: game.mode, code, count: online().length, isHost: p === host(), expiresAt });
+    tell(p, {
+      t: 'lobby', mode: game.mode, code, count: online().length, isHost: p === host(), expiresAt,
+      ...(game.names && { names: online().map((q) => q.name ?? null) }),
+    });
 
   function openLobby() {
     state = 'lobby';
@@ -140,15 +147,13 @@ export function createParty(deps, { players, code = null }, game) {
   function settleVote() {
     // Có thể vừa chặn nhau ở màn cuối: ai dính chặn với người vào trước thì không chơi tiếp.
     const group = [];
-    for (const p of votes()) if (!group.some((q) => isBlocked(p.id, q.id))) group.push(p);
-    if (group.length < 2) {
-      const out = votes();
-      out.forEach((p) => drop(p, 'rematch_failed'));
-      if (!members.size) return;
-      out.forEach((p) => game.changed(p));
-      tellAll(rematchMessage());
-      return endVote();
+    const take = (p) => { if (!group.some((q) => q === p || isBlocked(p.id, q.id))) group.push(p); };
+    votes().forEach(take);
+    if (group.length < 2) { // không đủ phiếu: chỉ xóa phiếu
+      all().forEach((p) => { p.voted = false; });
+      return voteChanged();
     }
+    if (code) online().forEach(take);
     voteDeadline = null;
     all().filter((p) => !group.includes(p)).forEach((p) => drop(p, p.voted ? 'rematch_failed' : 'rematch_missed'));
     countdown();
@@ -215,19 +220,34 @@ export function createParty(deps, { players, code = null }, game) {
       detach: (id) => connection(id, false),
 
       // Vào phòng riêng bằng mã. false: trả room_unavailable, không nói lý do.
-      join(id) {
-        if (members.has(id)) {
+      join(id, name) {
+        const p = members.get(id);
+        if (p) {
+          const renamed = game.names && name && name !== p.name;
+          if (renamed) p.name = name;
           connection(id, true);
+          if (renamed && state === 'lobby') all().forEach(tellLobby);
+          else if (renamed && inGame()) game.changed(p);
           return true;
         }
-        if (state !== 'lobby' || all().some((p) => isBlocked(id, p.id))) return false;
+        const open = state === 'lobby' || (code && game.admit && state !== 'closed');
+        if (!open || all().some((q) => isBlocked(id, q.id))) return false;
+        if (inGame()) {
+          const q = game.admit(id);
+          if (!q) return false;
+          members.set(id, Object.assign(q, { name: name ?? q.name, online: false, left: false, voted: false }));
+          connection(id, true);
+          if (state === game.last) voteChanged();
+          return true;
+        }
         if (members.size === game.max) { // nhường chỗ của người đang mất kết nối
-          const gone = all().find((p) => !p.online);
+          const gone = all().find((q) => !q.online);
           if (!gone) return false;
           drop(gone);
         }
-        add({ id });
-        lobbyChanged();
+        add({ id, name });
+        if (state === 'lobby') lobbyChanged();
+        else tellAll(matched());
         return true;
       },
 

@@ -127,9 +127,9 @@ if (import.meta.main) {
       port, host: HOST, dbPath: DB_PATH || undefined, publicOrigin: PUBLIC_ORIGIN || undefined,
       trustProxy: RENDER_EXTERNAL_URL ? 'cloudflare' : TRUST_PROXY === '1',
     });
-    console.log(`Đang chạy: ${PUBLIC_ORIGIN || `http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${app.port}`} (Ctrl+C để dừng)`);
     // Lần hai thì tín hiệu dùng xử lý mặc định, tức dừng ngay.
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => app.close());
+    console.log(`Đang chạy: ${PUBLIC_ORIGIN || `http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${app.port}`} (Ctrl+C để dừng)`);
   } catch (e) {
     const known = { EADDRINUSE: `Cổng ${PORT} đang được dùng, thử PORT khác`, EADDRNOTAVAIL: `HOST không có trên máy này: ${HOST}` };
     console.error(e instanceof StartError ? e.message : known[e.code] ?? e);

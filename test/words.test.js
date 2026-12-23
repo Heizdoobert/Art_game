@@ -14,8 +14,8 @@ test('định dạng', () => {
 
 test('wordErrors bắt lỗi', () => {
   assert.equal(wordErrors({}).length, 1);
-  const ok = { id: 'a', vi: 'mèo', en: 'cat' };
-  for (const bad of [null, {}, { ...ok, x: 1 }, { ...ok, id: 'A b' }, { ...ok, vi: ' mèo' },
+  const ok = { id: 'a', topic: 'animal', vi: 'mèo', en: 'cat' };
+  for (const bad of [null, {}, { ...ok, x: 1 }, { ...ok, topic: 'x' }, { ...ok, topic: undefined }, { ...ok, id: 'A b' }, { ...ok, vi: ' mèo' },
     { ...ok, vi: 'mèo'.normalize('NFD') }, { ...ok, en: 'a b c d' }, { ...ok, also: [] }, { ...ok, also: [1] }]) {
     assert.equal(wordErrors([bad]).length, 1, JSON.stringify(bad));
   }
@@ -84,12 +84,28 @@ test('gần đúng và sai', () => {
   assert.equal(judge('con', find('cat')), 'wrong');
 });
 
+test('dấu: gõ thiếu thì đúng, gõ dấu không có trong tiếng đó thì chỉ gần đúng', () => {
+  for (const [id, text] of [['sandals', 'dep'], ['sandals', 'dép'], ['sandals', 'đôi dep'], ['crab', 'cua'], ['chair', 'ghê'], ['chair', 'ghe'], ['bat', 'bat']]) {
+    assert.equal(judge(text, find(id)), 'right', text);
+  }
+  for (const [id, text] of [['sandals', 'đẹp'], ['strawberry', 'đâu'], ['crab', 'cửa'], ['umbrella', 'ồ'], ['table', 'bạn'], ['bat', 'bát'], ['bamboo', 'trẻ'], ['cat', 'cón meo']]) {
+    assert.equal(judge(text, find(id)), 'close', text);
+  }
+});
+
+test('từ đệm quanh đáp án thì vẫn đúng', () => {
+  for (const s of ['a cat', 'The cat!', 'là con mèo', 'là mèo hả?', 'la meo ha', 'mèo à', 'con mèo nhỉ', 'mèo phải không', 'là a cat hả']) assert.equal(judge(s, find('cat')), 'right', s);
+  assert.equal(judge('an apple', find('apple')), 'right');
+  assert.equal(judge('là đẹp hả', find('sandals')), 'close');
+  for (const s of ['lá mèo', 'thấy con mèo', 'là', 'a', 'là hả']) assert.notEqual(judge(s, find('cat')), 'right', s);
+});
+
 test('đầu vào độc hại', () => {
   const w = find('cat');
   for (const s of ['', '   ', '!!!', '😀'.repeat(40), '\u0301'.repeat(40), `meo${' '.repeat(1000)}`, 'a'.repeat(1e6), null, undefined, 5, {}]) {
     assert.equal(judge(s, w), 'wrong');
   }
-  assert.equal(judge('me\u0300\u0301\u0302o', w), 'right'); // dấu kết hợp thừa bị bỏ
+  assert.equal(judge('me\u0300\u0301\u0302o', w), 'close'); // dấu kết hợp thừa
 });
 
 test('mask', () => {

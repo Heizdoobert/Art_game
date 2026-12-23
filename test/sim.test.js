@@ -249,7 +249,7 @@ test('rematch: 4 người còn 3, rồi 3 còn 2; vòng mới vẫn giấu nét'
   w.check();
 });
 
-test('rematch chỉ có một phiếu: báo không đủ người', async (t) => {
+test('rematch chỉ có một phiếu: chỉ xóa phiếu, vẫn ở trong phòng', async (t) => {
   const w = await world(t);
   const [a, b] = await w.start(2);
   finish([a, b]);
@@ -257,7 +257,7 @@ test('rematch chỉ có một phiếu: báo không đủ người', async (t) =>
   a.act('rematch');
   const { deadline } = await b.wait('rematch');
   assert.ok(deadline - w.clock.now() <= REMATCH_MS);
-  await a.wait('idle', (m) => m.reason === 'rematch_failed');
+  await Promise.all([a, b].map((c) => c.wait('rematch', (m) => m.votes === 0 && m.of === 2)));
   a.send('queue.join');
   await a.wait('searching');
   w.check();

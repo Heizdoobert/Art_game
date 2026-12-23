@@ -1,5 +1,5 @@
 // node scripts/load.js [số client = 200] [puzzle | guess | both]: server thật ở một thread riêng, giờ thật, DB tạm.
-// puzzle (mặc định): mỗi client vẽ 5 giây rồi bấm xong. guess: chơi trọn trận, mỗi lượt vẽ 5 giây rồi mọi người đoán đúng.
+// puzzle (mặc định): mỗi client vẽ 5 giây rồi bấm xong. guess: chơi trọn trận, mỗi lượt vẽ 5 giây rồi mọi người đoán đúng, có cả trò chuyện và cảm xúc.
 // both: chia đôi số client. In độ trễ; có lỗi hoặc có người không chơi được đến cuối thì exit 1.
 // Cũng là nơi giữ client và dữ liệu mẫu dùng chung cho test/server.test.js và test/sim.test.js.
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { WebSocket } from 'ws';
 import { startServer } from '../server/index.js';
-import { PROTOCOL_VERSION } from '../shared/config.js';
+import { GUESS_TWICE_MAX, PROTOCOL_VERSION } from '../shared/config.js';
 import { isServerMessage } from '../shared/protocol.js';
 
 // Mọi client giả đều đến từ một địa chỉ.
@@ -23,7 +23,7 @@ export const strokes = (mark, n = 3) => Array.from({ length: n }, () => ({ c: 1,
 
 // Từ mẫu dài và lạ, nên thấy trong chuỗi là chắc chắn bị lộ.
 export const WORDS = Array.from('abcdefghijkl', (c) => (
-  { id: `w-${c}`, vi: `từ ${c.repeat(9)}`, en: `word ${c.repeat(9)}`, also: [`also ${c.repeat(9)}`] }));
+  { id: `w-${c}`, topic: 'object', vi: `từ ${c.repeat(9)}`, en: `word ${c.repeat(9)}`, also: [`also ${c.repeat(9)}`] }));
 
 export function makeRoot() {
   const root = mkdtempSync(join(tmpdir(), 'art-game-'));
@@ -82,8 +82,12 @@ export function connect(port, { cookie, hello = true, headers = {}, mark = ++mar
     const m = JSON.parse(data);
     if (!isServerMessage(m)) c.problems.push(`sai hợp đồng: ${data}`);
     // Vẽ & đoán: isServerMessage không cho người đoán nhận `word` hay `choices`; ở đây tìm cả trong chuỗi thô.
-    if (m.t === 'guess.state') c.secret = m.phase === 'draw' && m.seat !== m.drawer;
-    if (c.secret && m.t !== 'guess.said' && WORDS.some((w) => String(data).includes(w.vi.slice(3)))) c.problems.push(`lộ từ trong ${m.t}`);
+    // Chữ của chính mình, của lượt trước, hoặc nhận sau khi đã đoán ra thì được.
+    if (m.t === 'guess.state') Object.assign(c, { secret: m.phase === 'draw' && m.seat !== m.drawer, seat: m.seat });
+    const said = m.t === 'guess.said' ? [m] : m.t === 'guess.feed' ? m.items.filter((s) => s.round === m.round) : null;
+    if (said?.some((s) => s.seat === c.seat && s.result === 'right')) c.secret = false;
+    const seen = said ? JSON.stringify(said.filter((s) => s.seat !== c.seat)) : String(data);
+    if (c.secret && (said?.some((s) => s.aside) || WORDS.some((w) => seen.includes(w.vi.slice(3))))) c.problems.push(`lộ từ trong ${m.t}`);
     // Ghép tranh: trước reveal chỉ được thấy nét của chính mình. Quét chuỗi thô nên không phụ thuộc tên trường.
     if (m.t !== 'reveal' && !m.t.startsWith('guess.') && [...String(data).matchAll(/"p":\[(-?\d+)/g)].some(([, x]) => Number(x) !== c.mark)) {
       c.problems.push(`lộ nét người khác trong ${m.t}`);
@@ -162,13 +166,14 @@ async function main(count, mode) {
       const s = await c.wait('guess.state', (m) => m.phase !== 'result', 60_000);
       first ??= s;
       if (s.phase === 'over') {
-        if (s.turn !== s.players.length || s.players.some((p) => p.score < 100)) c.problems.push('trận thiếu lượt hoặc điểm');
+        if (s.turn !== s.players.length * (s.players.length <= GUESS_TWICE_MAX ? 2 : 1) || s.players.some((p) => p.score < 100)) c.problems.push('trận thiếu lượt hoặc điểm');
         break;
       }
       const { round } = s;
       const draws = s.seat === s.drawer;
       if (s.phase === 'pick') {
         if (draws) c.send('guess.pick', { round, i: 0 });
+        else c.send('guess.react', { round, i: 1 });
       } else if (draws) {
         answers.set(round, s.word);
         for (let i = 0; i < 20; i++) {
@@ -181,6 +186,7 @@ async function main(count, mode) {
         c.send('guess.say', { round, text: 'sai' });
         c.send('guess.say', { round, text: answers.get(round).vi });
         await c.wait('guess.said', (m) => m.round === round && m.seat === s.seat && m.result === 'right');
+        c.send('guess.say', { round, text: `đúng là ${answers.get(round).vi}` }); // chỉ người biết thấy, hoặc cả phòng nếu đã hết lượt
       }
     }
     const key = `guess ${first.players.length}`;

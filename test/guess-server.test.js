@@ -29,9 +29,9 @@ async function boot(t, { limits, files = makeRoot(), speed = SPEED } = {}) {
   return {
     app, files, errors, all, enter,
     many: (n) => Promise.all(Array.from({ length: n }, () => enter())),
-    async room(n) {
+    async room(n, name) {
       const list = await this.many(n);
-      list[0].send('room.create', { mode: 'guess' });
+      list[0].send('room.create', { mode: 'guess', name });
       const { code, mode } = await list[0].wait('lobby');
       assert.equal(mode, 'guess');
       for (const c of list.slice(1)) { c.send('room.join', { code }); await c.wait('lobby'); }
@@ -57,13 +57,14 @@ async function toDraw(list) {
 }
 // Chơi trọn trận: mỗi lượt vẽ một nét rồi mọi người đoán đúng.
 async function playAll(list) {
-  for (let turn = 1; turn <= list.length; turn++) {
+  const { turns } = state(list[0]);
+  for (let turn = 1; turn <= turns; turn++) {
     const { d, others, word } = await toDraw(list);
     d.act('draw.set', { i: 0, op: strokes(d.mark, 1)[0] });
     await Promise.all(others.map((c) => c.wait('guess.set')));
     others.forEach((c) => c.act('guess.say', { text: word.en }));
     await phase(list, 'result');
-    await phase(list, turn < list.length ? 'pick' : 'over');
+    await phase(list, turn < turns ? 'pick' : 'over');
   }
 }
 
@@ -121,11 +122,17 @@ test('nối lại: welcome là guessing, người đoán không nhận từ; tab
   const { d, others: [a], word } = await toDraw(list);
   d.act('draw.set', { i: 0, op: strokes(d.mark, 1)[0] });
   await a.wait('guess.set');
+  d.act('guess.say', { text: `đố ai biết ${word.vi}` }); // aside: a không nhận, cả khi nối lại
+  await d.wait('guess.said', (m) => m.aside);
+  a.act('guess.say', { text: 'sai rồi' });
+  a.act('guess.react', { i: 3 });
+  await a.wait('guess.said', (m) => m.result === 'react');
   await a.drop();
   const a2 = await w.enter({ cookie: a.cookie, mark: a.mark });
   assert.equal(a2.last('welcome').state, 'guessing');
   const s = await a2.wait('guess.state');
   assert.deepEqual([s.phase, s.ops, 'word' in s], ['draw', strokes(d.mark, 1), false]);
+  assert.deepEqual((await a2.wait('guess.feed')).items.map((m) => m.text ?? m.i), ['sai rồi', 3]);
   const d2 = await w.enter({ cookie: d.cookie, mark: d.mark });
   assert.deepEqual((await d2.wait('guess.state')).word, word);
   assert.equal((await d.wait('idle')).reason, 'replaced');
@@ -139,10 +146,11 @@ test('guess.say: dồn được 4 câu, rồi 700 ms một câu, tính theo ngư
   const { list } = await w.room(2);
   const { others: [a] } = await toDraw(list);
   for (let i = 0; i < 6; i++) a.act('guess.say', { text: `sai ${i}` });
+  a.act('guess.react', { i: 0 }); // chung giới hạn
   a.send('ping', { id: 1 });
   await a.wait('pong');
   assert.deepEqual(a.log.filter((m) => m.t === 'guess.said').map((m) => m.text), ['sai 0', 'sai 1', 'sai 2', 'sai 3']);
-  assert.deepEqual(a.log.filter((m) => m.t === 'error').map((m) => m.code), ['rate_limited', 'rate_limited']);
+  assert.deepEqual(a.log.filter((m) => m.t === 'error').map((m) => m.code), Array(3).fill('rate_limited'));
   const a2 = await w.enter({ cookie: a.cookie, mark: a.mark });
   await a2.wait('guess.state');
   a2.act('guess.say', { text: 'sai' });
@@ -162,6 +170,55 @@ test('mã phòng dùng cho cả hai chế độ, người thứ 9 không vào đ
   late.send('room.create');
   assert.equal((await late.wait('lobby')).mode, 'puzzle');
   assert.equal(state(list[7]).players.length, 8);
+  w.check();
+});
+
+test('sảnh cũ không giữ người: hàng đợi, phòng mới, liên kết phòng khác đều rời sảnh; đang đếm ngược thì không', async (t) => {
+  const w = await boot(t, { speed: 5 });
+  const [a, b] = await w.many(2);
+  const lobby = async (c) => { c.send('room.create', { mode: 'guess' }); return (await c.wait('lobby')).code; };
+  const first = await lobby(a);
+  const second = await lobby(a);
+  assert.notEqual(first, second);
+  assert.equal(w.app.hub.stats().rooms, 1);
+  const target = await lobby(b);
+  a.send('room.join', { code: target });
+  assert.equal((await a.wait('lobby')).code, target);
+  a.send('queue.join', { mode: 'guess' });
+  assert.equal((await a.wait('searching')).mode, 'guess');
+  await b.wait('lobby', (m) => m.count === 1 && m.names.length === 1);
+  a.send('room.join', { code: target });
+  await a.wait('lobby');
+  b.send('room.start');
+  await a.wait('matched');
+  a.send('queue.join', { mode: 'guess' });
+  assert.equal((await a.wait('error')).code, 'wrong_state');
+  w.check();
+});
+
+test('liên kết phòng riêng giữa trận: máy ngủ lúc bắt đầu và người mới đều vào được, không nhận từ', async (t) => {
+  const w = await boot(t, { speed: 5 });
+  const list = await w.many(3);
+  const [a, b, c] = list;
+  a.send('room.create', { mode: 'guess', name: '  An ' });
+  const { code, names } = await a.wait('lobby');
+  assert.deepEqual(names, ['An']);
+  for (const x of [b, c]) { x.send('room.join', { code }); await x.wait('lobby'); }
+  await c.drop();
+  await a.wait('lobby', (m) => m.count === 2);
+  a.send('room.start');
+  await phase([a, b], 'pick');
+  await toDraw([a, b]);
+  const back = await w.enter({ cookie: c.cookie });
+  assert.equal(back.last('welcome').state, 'idle');
+  back.send('room.join', { code, name: 'xem abc.com' });
+  assert.equal((await back.wait('error')).code, 'not_allowed');
+  back.send('room.join', { code, name: 'Cúc' });
+  const s = await back.wait('guess.state');
+  assert.deepEqual([s.phase, s.seat, s.code, 'word' in s, s.players.map((p) => p.name)[2]], ['draw', 2, code, false, 'Cúc']);
+  await a.wait('guess.players', (m) => m.players.length === 3);
+  back.act('guess.say', { text: 'chào' });
+  await a.wait('guess.said', (m) => m.text === 'chào' && m.seat === 2);
   w.check();
 });
 
@@ -197,19 +254,22 @@ test('không từ, câu đoán, nét hay điểm nào vào DB hoặc log; chỉ 
   t.after(remove);
   const files = { root, remove() {} };
   const w = await boot(t, { files });
-  const { list } = await w.room(3);
+  const { list } = await w.room(3, 'Tenrieng');
+  assert.ok(state(list[1]).players.some((p) => p.name === 'Tenrieng'));
   const secret = 'cauđoanbimat';
   const { d, others: [a, b] } = await toDraw(list);
   d.act('draw.sync', { ops: strokes(1123) });
   a.act('guess.say', { text: secret });
-  await b.wait('guess.said', (m) => m.text === secret); // phòng riêng: câu sai hiện cho cả phòng
+  await b.wait('guess.said', (m) => m.text === secret); // câu sai hiện cho cả phòng
+  d.act('guess.say', { text: secret });
+  await d.wait('guess.said', (m) => m.aside);
   a.act('guess.block', { seat: state(b).seat });
   a.send('ping', { id: 1 });
   await a.wait('pong');
   const db = join(files.root, 'data/game.sqlite');
   const bytes = () => [db, `${db}-wal`].filter(existsSync).map((f) => readFileSync(f, 'latin1')).join('');
   const scan = (text) => {
-    for (const s of [secret, Buffer.from(secret).toString('latin1'), '1123,1123', ...WORDS.map((x) => x.vi.slice(3))]) assert.ok(!text.includes(s), s);
+    for (const s of [secret, 'Tenrieng', Buffer.from(secret).toString('latin1'), '1123,1123', ...WORDS.map((x) => x.vi.slice(3))]) assert.ok(!text.includes(s), s);
   };
   scan(bytes());
   await w.app.close();

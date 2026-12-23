@@ -104,11 +104,12 @@ test('nửa đủ nội dung để lưu', () => {
 const CLIENT = [
   { t: 'hello', v: 1 }, { t: 'ping', id: 0 },
   { t: 'queue.join' }, { t: 'queue.leave' },
-  { t: 'room.create' }, { t: 'room.join', code: 'ABCD2345' }, { t: 'room.start' }, { t: 'room.leave' },
+  { t: 'room.create' }, { t: 'room.create', name: ' Bình 🐱 ' }, { t: 'room.join', code: 'ABCD2345', name: 'a' }, { t: 'room.join', code: 'ABCD2345' }, { t: 'room.start' }, { t: 'room.leave' },
   { t: 'draw.set', round: R, i: 299, op: stroke() }, { t: 'draw.trim', round: R, n: 0 },
   { t: 'draw.sync', round: R, ops: [stroke()] }, { t: 'draw.final', round: R },
   { t: 'done', round: R, value: false }, { t: 'rematch', round: R },
-  { t: 'guess.pick', round: R, i: 2 }, { t: 'guess.say', round: R, text: 'con mèo' }, { t: 'guess.block', round: R, seat: 7 },
+  { t: 'guess.pick', round: R, i: 2 }, { t: 'guess.say', round: R, text: 'con mèo' }, { t: 'guess.react', round: R, i: 3 },
+  { t: 'guess.block', round: R, seat: 7 },
 ];
 
 const pieces = [{ seat: 0, kind: 'live', ops: [stroke()] }, { seat: 1, kind: 'removed', ops: [] }];
@@ -120,13 +121,15 @@ const pick = {
   players, choices: [prompt, prompt, prompt],
 };
 const { choices, ...hidden } = pick;
-const drawer = { ...hidden, phase: 'draw', word: prompt, ops: [stroke()] };
-const guesser = { ...hidden, seat: 1, phase: 'draw', mask: { vi: [3, 4], en: [5] }, ops: [] };
+const hint = { step: 2, topic: 'animal', vi: [[1, 'è']], en: [] };
+const drawer = { ...hidden, phase: 'draw', hint, word: prompt, ops: [stroke()] };
+const guesser = { ...hidden, seat: 1, phase: 'draw', hint, mask: { vi: [3, 4], en: [5] }, ops: [] };
 const SERVER = [
   pick, drawer, guesser, { ...hidden, phase: 'result', word: prompt, ops: [] },
-  { t: 'guess.players', round: R, players }, { t: 'guess.set', round: R, i: 0, op: stroke() },
+  { t: 'guess.hint', round: R, hint }, { t: 'guess.players', round: R, players: [{ ...players[0], name: 'An' }, players[1]] }, { t: 'guess.set', round: R, i: 0, op: stroke() },
   { t: 'guess.trim', round: R, n: 0 }, { t: 'guess.sync', round: R, ops: [stroke()] },
-  { t: 'guess.said', round: R, seat: 7, result: 'close' },
+  { t: 'guess.said', round: R, seat: 7, result: 'close' }, { t: 'guess.said', round: R, seat: 7, result: 'react', i: 3 },
+  { t: 'guess.feed', round: R, items: [{ round: R, seat: 0, result: 'wrong', text: 'x' }, { round: R, seat: 1, result: 'right' }] },
   { t: 'welcome', now: 1, state: 'idle' }, { t: 'pong', id: 0, now: 1 },
   { t: 'searching', mode: 'puzzle', since: 1, savedAt: 2 }, { t: 'searching', mode: 'guess', since: 1, savedAt: null },
   { t: 'matched', mode: 'puzzle', count: 2, startsAt: 1 },
@@ -144,9 +147,9 @@ test('mọi message đúng được nhận; thiếu, thừa hay sai kiểu trư�
       assert.ok(!accept({ ...m, extra: 1 }), `thừa trường: ${m.t}`);
       for (const k of Object.keys(m)) {
         const { [k]: _, ...missing } = m;
-        if (!(m.t === 'round' && k === 'ops')) assert.ok(!accept(missing), `thiếu ${m.t}.${k}`);
+        if (!(m.t === 'round' && k === 'ops') && k !== 'name') assert.ok(!accept(missing), `thiếu ${m.t}.${k}`);
         for (const v of ['?', -1, 1e300, {}]) {
-          if (m.t === 'guess.say' && k === 'text' && v === '?') continue; // câu đoán hợp lệ
+          if ((k === 'text' || k === 'name') && v === '?') continue; // chữ hợp lệ
           if (m.t === 'draw.set' && k === 'op' && typeof v === 'object') continue; // setOp kiểm tra
           assert.ok(!accept({ ...m, [k]: v }), `${m.t}.${k} = ${json(v)}`);
         }
@@ -158,7 +161,7 @@ test('mọi message đúng được nhận; thiếu, thừa hay sai kiểu trư�
 });
 
 test('parseClient: trả đúng message, không ném lỗi với đầu vào thù địch', () => {
-  assert.deepEqual(parseClient(json(CLIENT[8])), CLIENT[8]);
+  assert.deepEqual(parseClient(json(CLIENT[10])), CLIENT[10]);
   const bad = [
     undefined, null, 1, Buffer.from('{"t":"queue.join"}'), '', '{', 'null', '1', '[]', '"queue.join"', '{}',
     '{"t":"constructor"}', '{"t":"__proto__"}', '{"t":["queue.join"]}', '{"t":"queue.join","__proto__":{}}', '{"t":"welcome"}',
@@ -191,8 +194,11 @@ test('ràng buộc giữa các trường của round, reveal và peers', () => {
 
 test('guess.state: từ, lựa chọn, mask và nét chỉ có mặt đúng pha, đúng vai', () => {
   const over = { ...hidden, phase: 'over', drawer: null, endsAt: 1 };
-  for (const m of [over, { ...hidden, seat: 1 }, { ...hidden, phase: 'result', word: null, ops: [] }]) assert.ok(isServerMessage(m), json(m));
+  for (const m of [over, { ...hidden, seat: 1 }, { ...hidden, phase: 'result', word: prompt, ops: [] }, { ...pick, isPrivate: true, code: 'ABCD2345' }, { ...pick, turn: 11, turns: 11 }]) assert.ok(isServerMessage(m), json(m));
   const bad = [
+    { ...hidden, phase: 'result', word: null, ops: [] }, { ...pick, isPrivate: true }, { ...pick, code: 'ABCD2345' }, { ...pick, turn: 12, turns: 12 },
+    { ...pick, hint }, { ...guesser, hint: undefined }, { ...guesser, hint: { ...hint, step: 0 } }, { ...guesser, hint: { ...hint, topic: null } }, { ...guesser, hint: { ...hint, step: 6 } },
+    { ...guesser, hint: { ...hint, vi: [[1, 'mè']] } }, { ...guesser, hint: { ...hint, word: 'x' } },
     { ...pick, seat: 1 }, { ...guesser, word: prompt }, { ...drawer, seat: 1 }, { ...drawer, word: null }, { ...hidden, seat: 1, word: null },
     { ...drawer, choices }, { ...over, word: prompt }, { ...over, drawer: 0 }, { ...over, endsAt: 2 }, { ...pick, turn: 3 }, { ...pick, choices: [prompt] },
     { ...guesser, seat: 2 }, { ...pick, players: [players[0]] }, { ...pick, players: [players[1], players[0]] },
@@ -202,10 +208,33 @@ test('guess.state: từ, lựa chọn, mask và nét chỉ có mặt đúng pha,
   assert.ok(isServerMessage({ t: 'matched', mode: 'guess', count: 8, startsAt: 1 }));
 });
 
+test('guess.said và guess.feed: trường nào đi với kết quả nào', () => {
+  const base = { round: R, seat: 0 };
+  const text = 'a';
+  const good = [
+    { result: 'wrong', text }, { result: 'chat', text }, { result: 'chat', text, aside: true }, { result: 'close' }, { result: 'close', text },
+    { result: 'right' }, { result: 'right', text }, { result: 'react', i: 0 },
+  ];
+  const bad = [
+    { result: 'wrong' }, { result: 'chat' }, { result: 'chat', aside: true }, { result: 'chat', text, aside: false }, { result: 'react' },
+    { result: 'react', i: 4 }, { result: 'react', i: 0, text }, { result: 'chat', text, i: 0 },
+    ...['wrong', 'close', 'right'].map((result) => ({ result, text, aside: true })), { result: 'close', i: 0 }, { result: 'chat', text: 'x'.repeat(81) },
+  ];
+  const feed = (items) => isServerMessage({ t: 'guess.feed', round: R, items });
+  for (const [list, ok] of [[good, true], [bad, false]]) {
+    for (const m of list) {
+      assert.equal(isServerMessage({ t: 'guess.said', ...base, ...m }), ok, json(m));
+      assert.equal(feed([{ ...base, ...m }]), ok, json(m));
+    }
+  }
+  const item = { ...base, ...good[0] };
+  assert.ok(feed([]) && feed(Array(40).fill(item)) && !feed(Array(41).fill(item)) && !feed([{ t: 'guess.said', ...item }]));
+});
+
 test('mode và chữ đoán từ client', () => {
   const say = (text) => parseClient(json({ t: 'guess.say', round: R, text }));
-  for (const text of ['a', ' x ', 'x'.repeat(40), 'ế'.repeat(40).normalize('NFD'), '<b>']) assert.ok(say(text), text);
-  for (const text of ['', '  ', 'x'.repeat(41), 'a\nb', 'a\u0000', '\u202Eab', '\u2028a', 1, null]) assert.equal(say(text), null, json(text));
+  for (const text of ['a', ' x ', 'x'.repeat(80), 'ế'.repeat(80).normalize('NFD'), '<b>']) assert.ok(say(text), text);
+  for (const text of ['', '  ', 'x'.repeat(81), 'a\nb', 'a\u0000', '\u202Eab', '\u2028a', 1, null]) assert.equal(say(text), null, json(text));
   for (const t of ['queue.join', 'room.create']) {
     assert.ok(parseClient(json({ t, mode: 'guess' })) && parseClient(json({ t, mode: 'puzzle' })));
     for (const mode of ['x', null, 1]) assert.equal(parseClient(json({ t, mode })), null);
@@ -243,4 +272,14 @@ test('data/seed-halves.json: op hợp lệ, đề có layout 2, không trùng b�
   for (const b of [null, { ...h, side: 2 }, { ...h, ops: [{ c: 99 }] }, { ...h, prompt: 'none' }, { ...h, prompt: 'tall' }]) {
     assert.equal(seedHalfErrors([b], prompts).length, 1, json(b));
   }
+});
+
+test('biệt danh từ client và trong lobby', () => {
+  const ok = (name) => parseClient(json({ t: 'room.join', code: 'ABCD2345', name })) !== null;
+  for (const name of ['a', 'Bình', ' An ', 'x'.repeat(16), 'ế'.repeat(16).normalize('NFD'), '❤️ An', '<b>']) assert.ok(ok(name), name);
+  for (const name of ['', '  ', 'x'.repeat(17), 'a\nb', 'a\u0000', 'a\u200bb', '\u202Eab', '\u3164', '\u2800', '\u0301', '\uFE0F', 1, null]) assert.ok(!ok(name), json(name));
+  assert.equal(parseClient(json({ t: 'queue.join', name: 'An' })), null);
+  const lobby = { t: 'lobby', mode: 'guess', code: 'ABCD2345', count: 2, isHost: true, expiresAt: 1, names: ['An', null] };
+  assert.ok(isServerMessage(lobby));
+  for (const m of [{ names: ['An'] }, { names: undefined }, { names: ['', null] }, { mode: 'puzzle' }]) assert.ok(!isServerMessage({ ...lobby, ...m }), json(m));
 });
