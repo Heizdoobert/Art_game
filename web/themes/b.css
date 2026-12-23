@@ -206,7 +206,7 @@ html[lang=en][data-theme=b] .hero .tile[data-seat="3"]::after { content: "Your s
 /* Vẽ & đoán */
 [data-theme=b] :is(.screen-gwatch, .screen-gresult) { padding: 0 0 6px; }
 [data-theme=b] .screen-gresult { padding-inline: 6px; }
-[data-theme=b] :is(.screen-gwatch > :is(.g-players, .g-feed, .g-form)) { padding-inline: 6px; }
+[data-theme=b] :is(.screen-gwatch > :is(.g-players, .chat-slot)) { padding-inline: 6px; }
 [data-theme=b] .g-players li, [data-theme=b] .g-ranks li { border-color: var(--frame); }
 [data-theme=b] .g-players li[data-me] { background: var(--selected); }
 [data-theme=b] .g-ranks li[data-me] { background: var(--selected); }
@@ -221,4 +221,8 @@ html[lang=en][data-theme=b] .hero .tile[data-seat="3"]::after { content: "Your s
 @media (max-height: 720px) {
   [data-theme=b] .screen-lobby .seats[data-total="8"] li { min-height: 34px; }
   [data-theme=b] .screen.screen-lobby:has([data-total="8"]) { gap: 4px; padding-top: 4px; }
+}
+@media (max-height: 800px) {
+  [data-theme=b] .screen-home .hero { width: 20cqh; }
+  [data-theme=b] .screen-home .hero .tile[data-seat="3"]::after { font-size: 14px; }
 }

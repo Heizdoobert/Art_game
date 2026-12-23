@@ -36,14 +36,20 @@
       <div class="dock">
         <fieldset class="modes" id="modes">
           <legend class="sr" data-i18n="modeAsk"></legend>
-          <label class="mode"><input type="radio" name="mode" value="puzzle" checked><b data-i18n="modePuzzle"></b><span data-i18n="modePuzzleWhy"></span></label>
-          <label class="mode"><input type="radio" name="mode" value="guess"><b data-i18n="modeGuess"></b><span data-i18n="modeGuessWhy"></span></label>
+          <label class="mode"><input type="radio" name="mode" value="guess" aria-describedby="pitch" checked><b data-i18n="modeGuess"></b></label>
+          <label class="mode"><input type="radio" name="mode" value="puzzle" aria-describedby="pitch"><b data-i18n="modePuzzle"></b></label>
         </fieldset>
-        <p id="pitch" data-i18n="pitch" hidden></p>
+        <p id="pitch"></p>
         <button type="button" class="btn big primary" id="play" data-i18n="play"></button>
         <button type="button" class="btn quiet" id="invite" data-i18n="invite"></button>
+        <label class="name-field" id="home-name"><span data-i18n="nameLabel"></span><input class="nick" type="text" autocomplete="nickname" spellcheck="false" enterkeyhint="done" data-i18n-placeholder="nameHint"></label>
+        <form class="code-form" id="code-form" novalidate>
+          <label for="code-input" data-i18n="roomCode"></label>
+          <input id="code-input" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+          <button type="submit" class="btn quiet" data-i18n="openRoom"></button>
+        </form>
         <button type="button" class="btn quiet" id="solo" data-i18n="soloPlay" hidden></button>
-        <p class="small" data-i18n="noSignup"></p>
+        <p class="small no-signup" data-i18n="noSignup"></p>
       </div>
     </section>
 
@@ -63,11 +69,12 @@
       <h1 class="title" tabindex="-1" data-i18n="lobby"></h1>
       <p class="code-line"><span data-i18n="roomCode"></span> <strong class="code"></strong></p>
       <div class="copy-row">
-        <label><span data-i18n="roomLink"></span><input id="room-link" type="text" readonly></label>
+        <label><span class="sr" data-i18n="roomLink"></span><input id="room-link" type="text" readonly></label>
         <button type="button" class="btn quiet" id="copy" data-i18n="copy"></button>
       </div>
+      <label class="name-field" id="lobby-name"><span data-i18n="nameLabel"></span><input class="nick" type="text" autocomplete="nickname" spellcheck="false" enterkeyhint="done" data-i18n-placeholder="nameHint"></label>
       <ul class="seats"></ul>
-      <div class="note"><p id="lobby-count"></p><p id="lobby-role"></p><p id="lobby-expires"></p></div>
+      <div class="note"><p id="lobby-count"></p><p id="lobby-turns" data-i18n="twiceNote"></p><p id="lobby-role"></p><p id="lobby-alone" data-i18n="aloneHint" hidden></p><p id="lobby-expires"></p></div>
       <div class="dock">
         <button type="button" class="btn big primary" id="start" data-i18n="start"></button>
         <button type="button" class="btn quiet" id="leave-lobby" data-i18n="leave"></button>
@@ -86,8 +93,10 @@
         <div class="prompt-box">
           <h1 class="prompt" tabindex="-1" id="prompt"></h1>
           <p class="tag tag-saved" id="draw-tag" hidden></p>
+          <p class="g-hint" hidden><b class="topic"></b> <span class="next"></span></p>
         </div>
         <div class="map-box"><div class="map" aria-hidden="true"></div><p class="map-pos"></p></div>
+        <button type="button" class="btn quiet g-leave" data-i18n="leave"></button>
       </header>
       <div class="stage">
         <div class="fit"><div class="cv"><canvas id="pad" role="img" data-i18n-label="canvas"></canvas></div></div>
@@ -110,6 +119,7 @@
           <button type="button" class="btn primary" id="done" aria-pressed="false"></button>
           <button type="button" class="btn quiet" id="leave-draw" data-i18n="leave"></button>
         </div>
+        <div class="chat-slot"></div>
       </div>
     </section>
 
@@ -117,6 +127,7 @@
       <p class="g-meta"><span class="g-turn"></span> <span class="timer"><span class="timer-value"></span> <small data-i18n="seconds"></small></span></p>
       <h1 class="title" tabindex="-1" id="gp-title"></h1>
       <ul class="g-players" id="gp-players" data-i18n-label="players"></ul>
+      <div class="chat-slot"></div>
       <div class="dock">
         <div class="g-words" id="gp-words">
           <button type="button" class="btn big primary"></button>
@@ -133,16 +144,33 @@
         <div class="prompt-box">
           <h1 class="prompt" tabindex="-1" id="g-mask"></h1>
           <p class="g-sub"><span id="g-who"></span> · <span class="g-turn"></span></p>
+          <p class="g-hint" hidden><b class="topic"></b> <span class="next"></span></p>
         </div>
         <button type="button" class="btn quiet g-leave" data-i18n="leave"></button>
       </header>
       <div class="stage"><div class="fit"><div class="cv"><canvas id="g-view" role="img" data-i18n-label="guessCanvas"></canvas></div></div></div>
       <ul class="g-players" id="g-players" data-i18n-label="players"></ul>
-      <ul class="g-feed" id="g-feed" data-i18n-label="guesses"></ul>
-      <form class="g-form" novalidate>
-        <input id="g-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" data-i18n-label="guessLabel">
-        <button type="submit" class="btn primary" id="g-send" data-i18n="sendGuess"></button>
-      </form>
+      <div class="chat-slot">
+        <section class="chat" id="chat" aria-labelledby="chat-title">
+          <div class="chat-head">
+            <h2 id="chat-title" data-i18n="chatTitle"></h2>
+            <p id="chat-muted"></p>
+            <button type="button" class="btn quiet" id="chat-close" data-i18n="chatClose"></button>
+          </div>
+          <div class="chat-box">
+            <ol class="chat-log" id="g-feed" role="log" aria-live="off" tabindex="0" data-i18n-label="chatLog"></ol>
+            <button type="button" class="btn quiet" id="chat-new" data-i18n="newMessages" hidden></button>
+            <button type="button" id="chat-open" aria-expanded="false" data-i18n-label="chatOpen"></button>
+            <p id="chat-pop" aria-hidden="true" hidden></p>
+            <p id="chat-error" hidden></p>
+          </div>
+          <div class="chat-react"><div id="chat-faces"></div><p id="chat-note"></p></div>
+          <form class="g-form" novalidate>
+            <input id="g-input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" data-i18n-label="chatInput">
+            <button type="submit" class="btn primary" id="g-send" data-i18n="sendGuess"></button>
+          </form>
+        </section>
+      </div>
     </section>
 
     <section class="screen screen-gresult" data-screen="gresult" hidden>
@@ -154,6 +182,7 @@
       </div>
       <div class="stage"><div class="fit"><div class="cv"><canvas id="gr-view" role="img" data-i18n-label="resultCanvas"></canvas></div></div></div>
       <ul class="g-players" id="gr-players" data-i18n-label="players"></ul>
+      <div class="chat-slot"></div>
       <div class="actions">
         <button type="button" class="btn quiet" id="gr-save" data-i18n="download"></button>
         <button type="button" class="btn quiet g-leave" data-i18n="leave"></button>
@@ -164,11 +193,13 @@
       <h1 class="title" tabindex="-1" data-i18n="ranking"></h1>
       <p class="g-meta" id="go-winner"></p>
       <ol class="g-ranks" id="go-ranks"></ol>
+      <div class="chat-slot"></div>
       <div class="dock">
         <p class="votes" id="go-votes" hidden></p>
         <div class="actions actions-next">
           <button type="button" class="btn big primary" id="go-rematch" data-i18n="rematch"></button>
           <button type="button" class="btn big quiet" id="go-next" data-i18n="next"></button>
+          <button type="button" class="btn big quiet" id="go-invite" data-i18n="copyInvite" hidden></button>
         </div>
         <div class="actions">
           <button type="button" class="btn quiet" id="go-save" data-i18n="saveLast"></button>
@@ -196,7 +227,7 @@
         <div class="actions actions-next">
           <button type="button" class="btn big primary" id="rematch" data-i18n="rematch"></button>
           <button type="button" class="btn big quiet" id="next" data-i18n="next"></button>
-          <button type="button" class="btn big primary" id="play-link" data-i18n="play"></button>
+          <button type="button" class="btn big primary" id="play-link" data-i18n="playNow"></button>
         </div>
         <div class="actions">
           <button type="button" class="btn quiet" id="rv-download" data-i18n="download"></button>
@@ -227,6 +258,29 @@
       <button class="btn primary" id="confirm-no" value="no" data-i18n="cancel"></button>
       <button class="btn danger" value="yes" data-i18n="removeYes"></button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="leave" aria-labelledby="leave-title" aria-describedby="leave-why">
+  <form method="dialog">
+    <h2 id="leave-title" data-i18n="leaveAsk"></h2>
+    <p id="leave-why"></p>
+    <div class="actions">
+      <button class="btn primary" value="no" data-i18n="stay" autofocus></button>
+      <button class="btn quiet" value="yes" data-i18n="leave"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="person" aria-labelledby="person-name" aria-describedby="person-why">
+  <form method="dialog">
+    <h2 id="person-name"></h2>
+    <p id="person-why" data-i18n="blockWhy"></p>
+    <div class="actions">
+      <button class="btn quiet" id="person-mute" value="mute" autofocus></button>
+      <button class="btn quiet" id="person-block" value="block"></button>
+    </div>
+    <button class="btn quiet" value="no" data-i18n="chatClose"></button>
   </form>
 </dialog>
 

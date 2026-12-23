@@ -1,5 +1,6 @@
 // Mọi chữ giao diện của hai ngôn ngữ. Phần tử mang khóa trong data-i18n (chữ) hoặc data-i18n-label
-// (aria-label và title); tham số nằm trong data-i18n-params, giá trị '@khóa' được dịch tiếp.
+// (aria-label và title); tham số nằm trong data-i18n-params, giá trị '@pos...' được dịch tiếp.
+// Gợi ý trong ô nhập: data-i18n-placeholder.
 import { LANGS } from '../shared/config.js';
 
 export const STR = {
@@ -7,25 +8,41 @@ export const STR = {
     lang: 'Ngôn ngữ', loading: 'Đang kết nối...',
     reconnecting: 'Mất kết nối. Đang thử lại...',
     lead: 'Mỗi người tự vẽ một mảnh.',
-    pitch: '2 đến 4 người lạ, một bức tranh. Không ai xem được cho đến khi hết giờ.',
-    play: 'Vẽ cùng người lạ', invite: 'Rủ bạn bè vào phòng riêng', noSignup: 'Không cần đăng ký.',
+    pitch: 'Mỗi người vẽ một mảnh của cùng một bức tranh, hết giờ mới thấy cả bức.',
+    pitchGuess: 'Lần lượt từng người vẽ một từ, những người khác gõ đáp án.',
+    play: 'Ghép tranh cùng người lạ', playNow: 'Chơi ngay', invite: 'Rủ bạn bè vào phòng riêng', noSignup: 'Không cần đăng ký.',
     pitchSolo: 'Bản chơi một mình: bạn vẽ một nửa, nửa kia là hình mẫu của game. Hết giờ mới thấy cả bức.', playSolo: 'Vẽ ngay', soloPlay: 'Vẽ một mình',
     soloExplain: 'Bản này chơi một mình, nên {pos} là hình mẫu của game.', noLinkSolo: 'Tranh chỉ có trên máy bạn. Muốn giữ thì tải ảnh về.',
-    modeAsk: 'Chọn kiểu chơi', modePuzzle: 'Ghép tranh', modePuzzleWhy: 'Mỗi người vẽ một mảnh, hết giờ mới thấy cả bức.',
-    modeGuess: 'Vẽ & đoán', modeGuessWhy: 'Một người vẽ, cả phòng đoán từ.', playGuess: 'Chơi với người lạ',
+    modeAsk: 'Chọn kiểu chơi', modePuzzle: 'Ghép tranh',
+    openRoom: 'Vào', badCode: 'Mã phòng gồm 8 chữ và số. Hãy xem lại mã.',
+    aloneHint: 'Bạn bè cần mở liên kết trên máy khác, trình duyệt khác hoặc cửa sổ riêng tư.',
+    leaveAsk: 'Rời trận đang chơi?', stay: 'Ở lại', leavePuzzle: 'Bạn sẽ không quay lại được vòng này.',
+    leaveStrangers: 'Bạn sẽ không quay lại được trận này.', leavePrivate: 'Khi phòng còn mở, bạn quay lại được bằng liên kết mời.',
+    leftRoom: 'Bạn đã rời phòng.', backToRoom: 'Quay lại phòng', copyInvite: 'Chép liên kết mời', inviteIs: 'Liên kết mời: {link}',
+    modeGuess: 'Vẽ & đoán', playGuess: 'Vẽ & đoán cùng người lạ',
     searchingGuess: 'Đang tìm người chơi cùng', needTwo: 'Cần ít nhất 2 người. Bạn sẽ chờ đến khi có người vào.',
     lobbyCountGuess: 'Đang có {count} trên 8 người', lobbyHostGuess: 'Bạn là chủ phòng. Cần ít nhất 2 người để bắt đầu.',
     person: 'Người {n}', youShort: 'bạn', points: '{n} điểm', turnOf: 'Lượt {turn}/{turns}', yourTurn: 'Bạn vẽ',
-    pickWord: 'Chọn một từ để vẽ', choosing: 'Người {n} đang chọn từ', drawThis: 'Đến lượt bạn vẽ: {word}',
-    drawingNow: 'Người {n} đang vẽ', maskSay: 'Số chữ cái từng tiếng: {n}', guessCanvas: 'Tranh người khác đang vẽ',
-    guessLabel: 'Đáp án của bạn', guessHere: 'Đoán là gì?', sendGuess: 'Gửi', guesses: 'Các câu đoán',
+    pickWord: 'Chọn một từ để vẽ', choosing: '{who} đang chọn từ', drawThis: 'Đến lượt bạn vẽ: {word}',
+    drawingNow: '{who} đang vẽ', maskSay: 'Số chữ cái từng tiếng: {n}', guessCanvas: 'Tranh người khác đang vẽ',
+    sendGuess: 'Gửi', chatTitle: 'Trò chuyện & đoán', chatInput: 'Tin nhắn hoặc đáp án', chatLog: 'Tin nhắn trong phòng',
+    hintGuess: 'Đoán hoặc nhắn tin…', hintAside: 'Nhắn cho người đã biết đáp án…', hintChat: 'Nhắn tin…', hintClosed: 'Phòng đã đóng',
+    asideNote: 'Người chưa đoán ra không thấy tin này.', asideTag: 'Riêng: người biết đáp án', openedTag: 'Người biết đáp án nhắn riêng, giờ mới mở',
+    nextHint: 'gợi ý sau {s} giây', topicSay: 'Gợi ý: {topic}.', letterSay: 'Chữ đã hiện: {list}.', voteCleared: 'Chưa đủ người muốn chơi lại. Bạn vẫn ở trong phòng.',
+    'topic.animal': 'Con vật', 'topic.food': 'Đồ ăn', 'topic.object': 'Đồ vật', 'topic.clothing': 'Quần áo, phụ kiện', 'topic.place': 'Địa điểm',
+    'topic.nature': 'Thiên nhiên', 'topic.job': 'Nghề nghiệp', 'topic.activity': 'Hoạt động', 'topic.vehicle': 'Xe cộ, tàu bè',
+    nameLabel: 'Tên ở phòng riêng', nameHint: 'Không bắt buộc', badName: 'Tên dài tối đa {n} ký tự và không có ký tự ẩn.', twiceNote: '2-3 người chơi thì mỗi người vẽ hai lượt.', rightTag: '✓ Đúng', closeTag: '≈ Gần đúng',
+    newMessages: 'Tin mới ↓', chatOpen: 'Mở khung chat', chatClose: 'Đóng', pastTurn: 'Lượt trước',
+    muteHint: 'Chạm tên để ẩn tin.', mutedNow: 'Đang ẩn: {who}', muteLabel: 'Ẩn tin của {who}', mutedShort: 'đang ẩn', mute: 'Ẩn tin', unmute: 'Hiện lại tin',
+    personHint: 'Chạm tên để ẩn hoặc chặn.', personLabel: 'Ẩn tin hoặc chặn {who}', blockWhy: 'Chặn là không bao giờ ghép với người này nữa, và ẩn tin của họ.',
+    'react.0': 'Thích', 'react.1': 'Buồn cười', 'react.2': 'Ngạc nhiên', 'react.3': 'Thả tim',
     close: 'gần đúng', youRight: 'Bạn đã đoán đúng', saidRight: '{who} đã đoán đúng', saidClose: '{who} đoán gần đúng', saidWrong: '{who} đoán sai',
     solvedCount: '{n} người đã đoán đúng', nobodyYet: 'Chưa ai đoán đúng',
     'gstatus.drawing': 'đang vẽ', 'gstatus.guessing': 'đang đoán', 'gstatus.solved': '\u2713 đúng', 'gstatus.offline': 'mất mạng', 'gstatus.left': 'đã rời',
-    playerLeft: 'Người {n} đã rời.', playerOffline: 'Người {n} mất kết nối.',
-    noWord: 'Chưa chọn từ', youDrew: 'Bạn đã vẽ.', drewBy: 'Người {n} đã vẽ.', wordWas: 'Từ là: {word}', resultCanvas: 'Tranh của lượt này',
+    playerLeft: '{who} đã rời.', playerOffline: '{who} mất kết nối.', playerJoined: '{who} đã vào phòng.',
+    noWord: 'Chưa chọn từ', youDrew: 'Bạn đã vẽ.', drewBy: '{who} đã vẽ.', wordWas: 'Từ là: {word}', resultCanvas: 'Tranh của lượt này',
     ranking: 'Xếp hạng', youWin: 'Bạn đứng đầu!', wins: '{who} đứng đầu.', tie: 'Đồng hạng nhất với {n} điểm.',
-    blockPlayer: 'Không ghép nữa', blockedShort: 'Đã chặn', blockedGuess: 'Đã chặn. Bạn sẽ không được ghép với người này nữa.',
+    blockPlayer: 'Chặn', blockedShort: 'Đã chặn', blockedGuess: 'Đã chặn. Bạn sẽ không được ghép với người này nữa.',
     saveLast: 'Tải tranh cuối',
     home: 'Về trang đầu', dismiss: 'Đóng thông báo',
     searching: 'Đang tìm người vẽ cùng', waitedFor: 'Đã chờ {s} giây',
@@ -72,14 +89,15 @@ export const STR = {
     reportTitle: 'Báo cáo tranh này', reportPiece: 'Mảnh nào', reportReason: 'Lý do', send: 'Gửi báo cáo',
     reported: 'Đã gửi báo cáo. Tranh được ẩn chờ xem lại.',
     'reason.sexual': 'Nội dung tình dục', 'reason.hate': 'Thù ghét', 'reason.harassment': 'Quấy rối', 'reason.personal_info': 'Thông tin cá nhân', 'reason.other': 'Lý do khác',
-    'idle.cancelled': 'Đã hủy.', 'idle.replaced': 'Trò chơi đang mở ở tab khác.',
-    'idle.rematch_failed': 'Không đủ người chơi lại. Bấm "Tiếp" để tìm phòng mới.',
+    'idle.cancelled': 'Đã hủy.', 'idle.replaced': 'Trò chơi đang mở ở tab khác. Muốn mời bạn cùng chơi thì dùng máy khác, trình duyệt khác hoặc cửa sổ riêng tư.',
+    'idle.rematch_failed': 'Không đủ người chơi lại.',
     'idle.rematch_missed': 'Những người khác đã chơi tiếp.', 'idle.expired': 'Phòng đã hết hạn.',
     'error.version': 'Trò chơi vừa được cập nhật. Hãy tải lại trang.',
     'error.bad_message': 'Có lỗi khi gửi dữ liệu. Hãy tải lại trang.',
     'error.bad_op': 'Một nét chưa gửi được. Đang gửi lại.',
     'error.wrong_state': 'Lúc này không làm được việc đó.',
     'error.rate_limited': 'Bạn thao tác quá nhanh. Chờ một chút.',
+    'error.not_allowed': 'Không gửi được liên kết, email hay số điện thoại.',
     'error.room_unavailable': 'Không vào được phòng này.',
     'error.bad_request': 'Yêu cầu không hợp lệ.', 'error.forbidden': 'Bạn không có quyền làm việc đó.',
     'error.not_found': 'Không tìm thấy tranh này.', 'error.network': 'Không kết nối được máy chủ. Hãy thử lại.',
@@ -89,25 +107,41 @@ export const STR = {
     lang: 'Language', loading: 'Connecting...',
     reconnecting: 'Connection lost. Trying again...',
     lead: 'So everyone draws one piece, alone.',
-    pitch: '2 to 4 strangers, one picture. Nobody sees it until time is up.',
-    play: 'Draw with strangers', invite: 'Invite friends to a room', noSignup: 'No signup.',
+    pitch: 'Everyone draws one piece of the same picture. You see it all when time is up.',
+    pitchGuess: 'Players take turns drawing a word while the others type their guesses.',
+    play: 'Join the pieces with strangers', playNow: 'Play now', invite: 'Invite friends to a room', noSignup: 'No signup.',
     pitchSolo: 'Solo version: you draw one half, the other is a sample from the game. You see it all when time is up.', playSolo: 'Draw now', soloPlay: 'Draw alone',
     soloExplain: 'This version is for one player, so the {pos} is a sample drawing from the game.', noLinkSolo: 'This picture is only on your device. Download it to keep it.',
-    modeAsk: 'Choose a game', modePuzzle: 'Join the pieces', modePuzzleWhy: 'Everyone draws a piece; see it all at the end.',
-    modeGuess: 'Draw & guess', modeGuessWhy: 'One draws, the room guesses the word.', playGuess: 'Play with strangers',
+    modeAsk: 'Choose a game', modePuzzle: 'Join the pieces',
+    openRoom: 'Join', badCode: 'A room code has 8 letters and digits. Please check it.',
+    aloneHint: 'Friends need to open the link on another device, in another browser or in a private window.',
+    leaveAsk: 'Leave this game?', stay: 'Stay', leavePuzzle: 'You cannot come back to this round.',
+    leaveStrangers: 'You cannot come back to this game.', leavePrivate: 'While the room is open, the invite link lets you come back.',
+    leftRoom: 'You left the room.', backToRoom: 'Back to the room', copyInvite: 'Copy invite link', inviteIs: 'Invite link: {link}',
+    modeGuess: 'Draw & guess', playGuess: 'Draw & guess with strangers',
     searchingGuess: 'Looking for people to play with', needTwo: 'At least 2 people are needed. You will wait until someone joins.',
     lobbyCountGuess: '{count} of 8 are here', lobbyHostGuess: 'You are the host. At least 2 people are needed to start.',
     person: 'Player {n}', youShort: 'you', points: '{n} pts', turnOf: 'Turn {turn}/{turns}', yourTurn: 'You draw',
-    pickWord: 'Pick a word to draw', choosing: 'Player {n} is picking a word', drawThis: 'Your turn to draw: {word}',
-    drawingNow: 'Player {n} is drawing', maskSay: 'Letters per word: {n}', guessCanvas: 'The drawing in progress',
-    guessLabel: 'Your answer', guessHere: 'What is it?', sendGuess: 'Send', guesses: 'Guesses',
+    pickWord: 'Pick a word to draw', choosing: '{who} is picking a word', drawThis: 'Your turn to draw: {word}',
+    drawingNow: '{who} is drawing', maskSay: 'Letters per word: {n}', guessCanvas: 'The drawing in progress',
+    sendGuess: 'Send', chatTitle: 'Chat & guess', chatInput: 'Message or answer', chatLog: 'Room messages',
+    hintGuess: 'Guess or chat…', hintAside: 'Chat with those who know…', hintChat: 'Say something…', hintClosed: 'The room is closed',
+    asideNote: 'Players still guessing will not see this.', asideTag: 'Only those who know the word', openedTag: 'Private among those who knew, shown now',
+    nextHint: 'hint in {s} s', topicSay: 'Hint: {topic}.', letterSay: 'Letters shown: {list}.', voteCleared: 'Not enough players want a rematch yet. You are still in the room.',
+    'topic.animal': 'Animal', 'topic.food': 'Food', 'topic.object': 'Object', 'topic.clothing': 'Clothing', 'topic.place': 'Place',
+    'topic.nature': 'Nature', 'topic.job': 'Job', 'topic.activity': 'Activity', 'topic.vehicle': 'Vehicle',
+    nameLabel: 'Name in private rooms', nameHint: 'Optional', badName: 'A name has up to {n} characters, none of them hidden.', twiceNote: 'With 2-3 players, everyone draws twice.', rightTag: '✓ Correct', closeTag: '≈ Close',
+    newMessages: 'New messages ↓', chatOpen: 'Open the chat', chatClose: 'Close', pastTurn: 'Earlier turn',
+    muteHint: 'Tap a name to hide them.', mutedNow: 'Hidden: {who}', muteLabel: 'Hide messages from {who}', mutedShort: 'hidden', mute: 'Hide messages', unmute: 'Show messages',
+    personHint: 'Tap a name to hide or block.', personLabel: 'Hide or block {who}', blockWhy: 'Blocking means you are never matched with this person again, and hides their messages.',
+    'react.0': 'Like', 'react.1': 'Funny', 'react.2': 'Wow', 'react.3': 'Love',
     close: 'close', youRight: 'You got it', saidRight: '{who} got it', saidClose: '{who} is close', saidWrong: '{who} guessed wrong',
     solvedCount: '{n} got it', nobodyYet: 'Nobody has it yet',
     'gstatus.drawing': 'drawing', 'gstatus.guessing': 'guessing', 'gstatus.solved': '\u2713 got it', 'gstatus.offline': 'offline', 'gstatus.left': 'left',
-    playerLeft: 'Player {n} left.', playerOffline: 'Player {n} lost the connection.',
-    noWord: 'No word was picked', youDrew: 'You drew.', drewBy: 'Player {n} drew.', wordWas: 'The word was: {word}', resultCanvas: "This turn's drawing",
+    playerLeft: '{who} left.', playerOffline: '{who} lost the connection.', playerJoined: '{who} joined.',
+    noWord: 'No word was picked', youDrew: 'You drew.', drewBy: '{who} drew.', wordWas: 'The word was: {word}', resultCanvas: "This turn's drawing",
     ranking: 'Ranking', youWin: 'You came first!', wins: '{who} came first.', tie: 'Tie for first with {n} pts.',
-    blockPlayer: 'Never match again', blockedShort: 'Blocked', blockedGuess: 'Blocked. You will not be matched with this person again.',
+    blockPlayer: 'Block', blockedShort: 'Blocked', blockedGuess: 'Blocked. You will not be matched with this person again.',
     saveLast: 'Save last drawing',
     home: 'Home', dismiss: 'Dismiss',
     searching: 'Looking for people to draw with', waitedFor: 'Waiting for {s} s',
@@ -154,14 +188,15 @@ export const STR = {
     reportTitle: 'Report this picture', reportPiece: 'Which piece', reportReason: 'Reason', send: 'Send report',
     reported: 'Report sent. The picture is hidden until reviewed.',
     'reason.sexual': 'Sexual content', 'reason.hate': 'Hate', 'reason.harassment': 'Harassment', 'reason.personal_info': 'Personal information', 'reason.other': 'Something else',
-    'idle.cancelled': 'Cancelled.', 'idle.replaced': 'The game is open in another tab.',
-    'idle.rematch_failed': 'Not enough players for a rematch. Press "Next" to find a new room.',
+    'idle.cancelled': 'Cancelled.', 'idle.replaced': 'The game is open in another tab. To play with a friend, use another device, another browser or a private window.',
+    'idle.rematch_failed': 'Not enough players for a rematch.',
     'idle.rematch_missed': 'The others played on.', 'idle.expired': 'The room has expired.',
     'error.version': 'The game was just updated. Please reload the page.',
     'error.bad_message': 'Something went wrong while sending. Please reload the page.',
     'error.bad_op': 'A stroke did not get through. Sending it again.',
     'error.wrong_state': 'That cannot be done right now.',
     'error.rate_limited': 'You are going too fast. Wait a moment.',
+    'error.not_allowed': 'Links, email addresses and phone numbers cannot be sent.',
     'error.room_unavailable': 'You cannot join this room.',
     'error.bad_request': 'That request was not valid.', 'error.forbidden': 'You are not allowed to do that.',
     'error.not_found': 'This picture was not found.', 'error.network': 'Cannot reach the server. Please try again.',
@@ -181,7 +216,8 @@ export let lang = pickLang(stored(), globalThis.navigator?.language);
 export function t(key, params = {}) {
   return (STR[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, name) => {
     const v = params[name] ?? '';
-    return typeof v === 'string' && v.startsWith('@') ? t(v.slice(1)) : String(v);
+    // Chỉ tham số `pos` là khóa: tên người chơi cũng có thể bắt đầu bằng '@'.
+    return name === 'pos' && String(v).startsWith('@') ? t(v.slice(1)) : String(v);
   });
 }
 
@@ -196,6 +232,7 @@ function fill(el) {
     el.setAttribute('aria-label', text);
     el.title = text;
   }
+  if (el.dataset.i18nPlaceholder) el.placeholder = t(el.dataset.i18nPlaceholder, params);
 }
 
 // Gắn khóa chữ vào phần tử. Khóa rỗng là xóa chữ.
@@ -212,7 +249,7 @@ export function say(el, key, params, attr = 'i18n') {
 
 export function translate(root = document) {
   document.documentElement.lang = lang;
-  for (const el of root.querySelectorAll('[data-i18n], [data-i18n-label]')) fill(el);
+  for (const el of root.querySelectorAll('[data-i18n], [data-i18n-label], [data-i18n-placeholder]')) fill(el);
 }
 
 export function setLang(next) {

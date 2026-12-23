@@ -1,8 +1,8 @@
 // Điều khiển màn hình theo message của server.
-import { GAME_NAME, MAX_OPS, MAX_POINTS, SAVED_HALF_AFTER_MS } from '../shared/config.js';
+import { GAME_NAME, MAX_NAME_LENGTH, MAX_OPS, MAX_POINTS, SAVED_HALF_AFTER_MS } from '../shared/config.js';
 import { LAYOUTS } from '../shared/layouts.js';
 import { COLORS, BRUSHES } from '../shared/palette.js';
-import { isRoomCode, isRoundId } from '../shared/protocol.js';
+import { isRoomCode, isRoundId, parseClient } from '../shared/protocol.js';
 import { createPad } from './draw.js';
 import { createGuess } from './guess.js';
 import { say, t, lang, setLang, translate } from './i18n.js';
@@ -15,7 +15,8 @@ const secondsUntil = (at) => Math.max(0, Math.ceil((at - net.now()) / 1000));
 
 // Người chơi đang muốn gì; dùng khi nối lại. null | {queue} | {create} | {code}
 let intent = null;
-let mode = 'puzzle'; // chế độ chọn ở trang đầu
+let asked = null; // việc yêu cầu khi mở trang (liên kết phòng, nút bên trang Pages), chưa gửi
+let mode = 'guess'; // chế độ chọn ở trang đầu
 let roomMode = 'puzzle'; // chế độ của phòng đang chờ
 const modeField = (m) => (m === 'guess' ? { mode: m } : {}); // thiếu `mode` là ghép tranh
 let screen = 'loading';
@@ -34,6 +35,33 @@ let rematch = null;
 let voted = false;
 let inRoom = false; // đang còn thuộc phòng ở màn reveal
 
+// --- Biệt danh: chỉ cho phòng Vẽ & đoán riêng, nhớ ở máy này ---
+
+let nick = '';
+const isNick = (name) => parseClient(JSON.stringify({ t: 'room.create', name })) !== null;
+const nickField = () => (nick ? { name: nick } : {});
+
+function setNick(name) {
+  nick = name;
+  for (const el of document.querySelectorAll('.nick')) el.value = name;
+  try { localStorage.setItem('nick', name); } catch { /* chế độ riêng tư */ }
+}
+
+// Lấy tên vừa gõ. false: tên không dùng được, đã báo.
+function takeNick(input) {
+  const name = input.value.trim().normalize('NFC');
+  input.removeAttribute('aria-invalid');
+  if (name === nick) return true;
+  const ok = !name || isNick(name);
+  input.setAttribute('aria-invalid', String(!ok));
+  if (ok) setNick(name);
+  else {
+    notify('badName', { tone: 'error', params: { n: MAX_NAME_LENGTH } });
+    input.focus();
+  }
+  return ok;
+}
+
 // --- Thông báo ---
 
 function announce(text) {
@@ -42,7 +70,8 @@ function announce(text) {
   setTimeout(() => { live.textContent = text; }, 50);
 }
 
-function notify(key, { tone = 'info', link = null, params } = {}) {
+let noticeTimer;
+function notify(key, { tone = 'info', link = null, linkText = 'lastPicture', params, ms = 0 } = {}) {
   const box = $('.notice');
   box.hidden = false;
   box.dataset.tone = tone;
@@ -50,8 +79,13 @@ function notify(key, { tone = 'info', link = null, params } = {}) {
   say($('.notice-text'), key, params);
   const a = $('.notice-link');
   a.hidden = !link;
-  if (link) a.href = link;
+  if (link) {
+    a.href = link;
+    say(a, linkText);
+  }
   announce(t(key, params));
+  clearTimeout(noticeTimer);
+  if (ms) noticeTimer = setTimeout(clearNotice, ms);
 }
 
 const clearNotice = () => { $('.notice').hidden = true; };
@@ -59,6 +93,7 @@ const clearNotice = () => { $('.notice').hidden = true; };
 function show(name) {
   if (screen === name) return;
   screen = name;
+  if (!['draw', 'gpick', 'gwatch', 'gresult'].includes(name)) $('#leave').close();
   document.body.dataset.screen = name;
   for (const el of document.querySelectorAll('.screen')) el.hidden = el.dataset.screen !== name;
   if (name !== 'draw') destroyPad();
@@ -80,14 +115,15 @@ function goHome(key, options) {
   if (key) notify(key, options);
 }
 
-function seats(list, count, me = 0, total = 4) {
+function seats(list, count, me = 0, total = 4, names = []) {
   list.dataset.total = total;
   list.replaceChildren(...Array.from({ length: total }, (_, i) => {
     const li = make('li');
     Object.assign(li.dataset, { seat: i, state: i >= count ? 'empty' : i === me ? 'you' : 'filled' });
     li.append(make('i', { className: 'avatar' }), make('span'));
     li.firstChild.setAttribute('aria-hidden', 'true');
-    say(li.lastChild, i >= count ? 'waiting' : i === me ? 'you' : 'player');
+    if (names[i]) Object.assign(li.lastChild, { textContent: names[i], title: names[i] });
+    else say(li.lastChild, i >= count ? 'waiting' : i === me ? 'you' : 'player');
     return li;
   }));
 }
@@ -327,29 +363,23 @@ function showMessage(key, action, onAction) {
 const handlers = {
   welcome({ state }) {
     $('.net').hidden = true;
+    // Phiếu có thể đã bị xóa trong lúc mất mạng; còn bỏ phiếu thì server gửi `rematch` ngay sau.
+    rematch = null;
+    voted = false;
     if (state !== 'idle') return; // server gửi tiếp message của trạng thái đó
-    if (intent?.queue) net.send({ t: 'queue.join', ...modeField(intent.mode) });
-    else if (intent?.create) net.send({ t: 'room.create', ...modeField(intent.mode) });
-    else if (intent?.code) net.send({ t: 'room.join', code: intent.code });
+    asked = null;
+    if (intent) request();
     else if (screen === 'reveal') {
       inRoom = false;
       renderRematch();
     } else if (screen === 'gover') guess.noRematch();
     else if (['draw', 'countdown', 'lobby', 'gpick', 'gwatch', 'gresult'].includes(screen)) goHome('lost', { tone: 'error' });
     else if (screen === 'search') goHome();
-    else {
-      show('home');
-      // Từ trang GitHub Pages sang: bắt đầu luôn việc người chơi vừa chọn ở đó.
-      const wanted = /^#(play|invite)(-guess)?$/.exec(location.hash);
-      if (!SOLO && wanted) {
-        history.replaceState(null, '', location.pathname + location.search);
-        setMode(wanted[2] ? 'guess' : 'puzzle');
-        $(`#${wanted[1]}`).click();
-      }
-    }
+    else show('home');
   },
 
   searching(m) {
+    if (superseded(m)) return;
     search = m;
     roomMode = m.mode ?? 'puzzle';
     intent = { queue: true, mode: roomMode };
@@ -363,6 +393,7 @@ const handlers = {
   },
 
   matched(m) {
+    asked = null;
     matched = m;
     intent = null;
     inRoom = true;
@@ -376,6 +407,7 @@ const handlers = {
   },
 
   lobby(m) {
+    if (superseded(m)) return;
     const before = lobby?.count;
     lobby = m;
     intent = { code: m.code };
@@ -384,9 +416,12 @@ const handlers = {
     setPath(`/r/${m.code}`);
     $('.code').textContent = m.code;
     $('#room-link').value = `${location.origin}/r/${m.code}`;
-    seats($('.screen-lobby .seats'), m.count, m.isHost ? 0 : -1, guessing ? 8 : 4);
+    seats($('.screen-lobby .seats'), m.count, m.isHost ? 0 : -1, guessing ? 8 : 4, m.names);
+    $('#lobby-name').hidden = $('#lobby-turns').hidden = !guessing;
     say($('#lobby-count'), guessing ? 'lobbyCountGuess' : 'lobbyCount', { count: m.count });
     say($('#lobby-role'), m.isHost ? (guessing ? 'lobbyHostGuess' : 'lobbyHost') : 'lobbyGuest');
+    $('#lobby-role').hidden = m.isHost && m.count === 1;
+    $('#lobby-alone').hidden = m.count > 1;
     $('#start').hidden = !m.isHost;
     $('#start').disabled = m.count < 2;
     if (screen !== 'lobby') clearNotice();
@@ -395,11 +430,16 @@ const handlers = {
     tick();
   },
 
-  round: onRound,
+  round(m) {
+    asked = null; // đang trong trận thì về trận đó
+    onRound(m);
+  },
   peers: onPeers,
-  reveal: onReveal,
+  reveal: (m) => superseded(m) || onReveal(m),
 
   'guess.state'(m) {
+    if (m.phase === 'over' && superseded(m)) return;
+    asked = null;
     round = null;
     intent = null;
     inRoom = true;
@@ -409,12 +449,15 @@ const handlers = {
   'guess.set': (m) => guess.set(m),
   'guess.trim': (m) => guess.trim(m),
   'guess.sync': (m) => guess.sync(m),
+  'guess.hint': (m) => guess.hint(m),
   'guess.said': (m) => guess.said(m),
+  'guess.feed': (m) => guess.feed(m),
 
   rematch(m) {
     if (guess.phase) return guess.rematch(m);
     const first = !rematch;
     rematch = m.votes ? m : null;
+    if (!rematch) voted = false;
     renderRematch();
     if (first && rematch) announce(t('votes', { votes: m.votes, of: m.of, s: secondsUntil(m.deadline) }));
   },
@@ -429,8 +472,8 @@ const handlers = {
       });
     }
     const key = `idle.${reason}`;
-    // Rời phòng cũ để tìm phòng mới: searching sẽ đến ngay sau.
-    if (reason === 'cancelled' && intent) return;
+    // Rời phòng cũ để tìm phòng mới (searching sẽ đến ngay sau), hoặc đã tự về trang đầu.
+    if (reason === 'cancelled' && ((intent && screen !== 'lobby') || screen === 'home')) return;
     if (screen === 'reveal' && (reason === 'rematch_failed' || reason === 'expired')) {
       inRoom = false;
       rematch = null;
@@ -451,15 +494,41 @@ const handlers = {
       net.stop();
       return showMessage('error.version', 'reload', () => location.reload());
     }
-    if (code === 'room_unavailable' || (code === 'rate_limited' && screen === 'loading')) return goHome(`error.${code}`, { tone: 'error' });
+    if (code === 'room_unavailable' || (screen === 'loading' && ['rate_limited', 'wrong_state'].includes(code))) return goHome(`error.${code}`, { tone: 'error' });
     if (code === 'bad_op') pad?.sync();
     if (code === 'rate_limited') setTimeout(() => pad?.sync(), 2000);
+    if (guess.refused(code)) return;
+    if (screen === 'home') intent = null; // bị từ chối thì đừng tự gửi lại khi nối lại
+    // Ngoài khung chat, thứ duy nhất bị từ chối là biệt danh; đang vào phòng thì vào không tên.
+    if (code === 'not_allowed' && nick) {
+      setNick('');
+      if (screen === 'loading' && intent) request();
+    }
     notify(`error.${code}`, { tone: 'error' });
   },
 };
 
+// Rời phòng. Đang mất mạng thì về trang đầu ngay và báo server khi nối lại, bỏ qua trạng thái của phòng cũ.
+let leaving = false;
+function leaveServer() {
+  leaving = !net.send({ t: 'room.leave' });
+  return !leaving;
+}
+function stillLeaving(m) {
+  if (m.t === 'welcome' && m.state !== 'idle') {
+    $('.net').hidden = true;
+    net.send({ t: 'room.leave' }); // `idle` trả lời là xong
+    return true;
+  }
+  if (m.t !== 'idle' && m.t !== 'welcome' && m.t !== 'error') return true;
+  leaving = false;
+  if (m.t !== 'idle') return false;
+  if (intent) request();
+  return true;
+}
+
 const net = createNet({
-  onMessage: (m) => Object.hasOwn(handlers, m.t) && handlers[m.t](m),
+  onMessage: (m) => !(leaving && stillLeaving(m)) && Object.hasOwn(handlers, m.t) && handlers[m.t](m),
   onDown: () => {
     $('.net').hidden = false;
     announce(t('reconnecting'));
@@ -476,10 +545,13 @@ const guess = createGuess({
   mountPad,
   lockPad: () => pad?.lock(),
   goHome,
+  askLeave,
+  leaveServer,
+  copyInvite,
   findNext: () => {
     setPath('/');
     show('loading');
-    start({ queue: true, mode: 'guess' }, { t: 'queue.join', mode: 'guess' });
+    start({ queue: true, mode: 'guess' });
   },
 });
 
@@ -515,34 +587,100 @@ function tick() {
 
 // --- Nút bấm ---
 
-function start(next, msg) {
-  clearNotice();
-  intent = next;
-  net.send(msg);
+// Gửi việc đang muốn làm (`intent`).
+function request() {
+  if (intent.queue) net.send({ t: 'queue.join', ...modeField(intent.mode) });
+  else if (intent.create) net.send({ t: 'room.create', ...modeField(intent.mode), ...(intent.mode === 'guess' && nickField()) });
+  else net.send({ t: 'room.join', code: intent.code, ...nickField() });
 }
 
-$('#play').onclick = () => start({ queue: true, mode }, { t: 'queue.join', ...modeField(mode) });
-$('#invite').onclick = () => start({ create: true, mode }, { t: 'room.create', ...modeField(mode) });
+function start(next) {
+  clearNotice();
+  intent = next;
+  request();
+}
+
+// Vừa mở trang với một yêu cầu mà server còn giữ mình ở sảnh hay hàng đợi cũ: yêu cầu mới thắng, server tự rời chỗ cũ.
+function superseded(m) {
+  const next = asked;
+  asked = null;
+  if (!next || (next.code && next.code === m.code)) return false;
+  if (m.t === 'searching' && !next.queue) net.send({ t: 'queue.leave' }); // phòng có thể không vào được
+  start(next);
+  return true;
+}
+
+// Hỏi trước khi rời trận, ngay trong trang.
+let onLeave = null;
+function askLeave(why, then) {
+  onLeave = then;
+  say($('#leave-why'), why);
+  $('#leave').returnValue = '';
+  $('#leave').showModal();
+}
+$('#leave').onclose = () => { if ($('#leave').returnValue === 'yes') onLeave(); };
+
+async function copyInvite(link) {
+  try {
+    await navigator.clipboard.writeText(link);
+    notify('copied');
+  } catch { notify('inviteIs', { params: { link } }); }
+}
+
+// Bản Pages ở tên miền khác: mang tên sang bằng phần sau dấu #, phần này không gửi tới server.
+const nickHash = (what = '') => (what || nick ? `#${what}${nick && `:${encodeURIComponent(nick)}`}` : '');
+
+$('#play').onclick = () => start({ queue: true, mode });
+$('#invite').onclick = () => takeNick($('#home-name input')) && start({ create: true, mode });
+$('#home-name input').onchange = (e) => takeNick(e.target);
+// Trong sảnh: vào lại đúng phòng đó với tên mới là đổi tên. Bỏ trống thì giữ tên đang dùng.
+$('#lobby-name input').onchange = (e) => {
+  if (!e.target.value.trim()) e.target.value = nick;
+  if (takeNick(e.target) && nick && lobby) net.send({ t: 'room.join', code: lobby.code, name: nick });
+};
+for (const el of document.querySelectorAll('.nick')) {
+  el.maxLength = MAX_NAME_LENGTH;
+  el.onkeydown = (e) => { if (e.key === 'Enter') el.blur(); };
+}
+$('#code-form').onsubmit = (e) => {
+  e.preventDefault();
+  // Dán cả liên kết mời cũng được.
+  const code = $('#code-input').value.trim().replace(/[?#].*$/, '').split('/').at(-1).replace(/[\s-]/g, '').toUpperCase();
+  const ok = isRoomCode(code);
+  $('#code-input').setAttribute('aria-invalid', String(!ok));
+  if (!takeNick($('#home-name input'))) return;
+  if (!ok) {
+    notify('badCode', { tone: 'error' });
+    $('#code-input').focus();
+  } else if (SOLO) location.assign(`${ONLINE}/r/${code}${location.search}${nickHash()}`);
+  else start({ code });
+};
 
 function setMode(next) {
   mode = next === 'guess' ? 'guess' : 'puzzle';
   $(`input[name=mode][value=${mode}]`).checked = true;
-  say($('#play'), mode === 'guess' ? 'playGuess' : SOLO && !ONLINE ? 'playSolo' : 'play');
+  const solo = SOLO && !ONLINE; // không có server thì không có chế độ Vẽ & đoán
+  say($('#play'), solo ? 'playSolo' : mode === 'guess' ? 'playGuess' : 'play');
+  $('#home-name').hidden = mode !== 'guess';
+  say($('#pitch'), solo ? 'pitchSolo' : mode === 'guess' ? 'pitchGuess' : 'pitch');
   if (SOLO && ONLINE) $('#solo').hidden = mode === 'guess';
-  try { localStorage.setItem('mode', mode); } catch { /* chế độ riêng tư */ }
 }
-$('#modes').onchange = (e) => setMode(e.target.value);
+// Chỉ nhớ khi người chơi tự chọn. Khóa cũ `mode` từng được ghi cả khi không ai chọn, nên bỏ.
+$('#modes').onchange = (e) => {
+  setMode(e.target.value);
+  try { localStorage.setItem('gameMode', mode); } catch { /* chế độ riêng tư */ }
+};
 $('#cancel').onclick = () => {
   intent = null;
   net.send({ t: 'queue.leave' });
 };
 $('#start').onclick = () => net.send({ t: 'room.start' });
-for (const id of ['#leave-lobby', '#leave-draw']) {
-  $(id).onclick = () => {
-    intent = null;
-    net.send({ t: 'room.leave' });
-  };
-}
+const leaveRoom = () => {
+  intent = null;
+  if (!leaveServer()) goHome();
+};
+$('#leave-lobby').onclick = leaveRoom;
+$('#leave-draw').onclick = () => askLeave('leavePuzzle', leaveRoom);
 $('#done').onclick = () => net.send({ t: 'done', round: padRound, value: ownStatus !== 'done' });
 $('#undo').onclick = () => pad?.undo();
 $('#clear').onclick = () => pad?.clear();
@@ -552,10 +690,10 @@ $('#rematch').onclick = () => {
   renderRematch();
 };
 $('#next').onclick = () => {
-  if (inRoom) net.send({ t: 'room.leave' });
+  if (inRoom) leaveServer();
   inRoom = false;
   setPath('/');
-  start({ queue: true, mode: 'puzzle' }, { t: 'queue.join' });
+  start({ queue: true, mode: 'puzzle' });
 };
 $('#play-link').onclick = () => location.assign(HOME + location.search);
 $('#copy').onclick = async () => {
@@ -596,17 +734,20 @@ if (SOLO) {
 if (SOLO && ONLINE) {
   $('#solo').hidden = false;
   $('#solo').onclick = $('#play').onclick;
-  for (const id of ['#play', '#invite']) $(id).onclick = () => location.assign(`${ONLINE}/${location.search}${id}${mode === 'guess' ? '-guess' : ''}`);
+  for (const what of ['play', 'invite']) {
+    $(`#${what}`).onclick = () => takeNick($('#home-name input')) &&
+      location.assign(`${ONLINE}/${location.search}${nickHash(what + (mode === 'guess' ? '-guess' : ''))}`);
+  }
 } else if (SOLO) {
-  // Không có server thì không có chế độ Vẽ & đoán.
-  $('#invite').hidden = true;
-  $('#modes').hidden = true;
-  $('#pitch').hidden = false;
-  $('#pitch').dataset.i18n = 'pitchSolo';
+  for (const id of ['#invite', '#modes', '#code-form']) $(id).hidden = true;
 }
 let saved = null;
-try { saved = localStorage.getItem('mode'); } catch { /* chế độ riêng tư */ }
-setMode(SOLO && !ONLINE ? 'puzzle' : saved);
+try {
+  saved = localStorage.getItem('gameMode');
+  const name = localStorage.getItem('nick');
+  if (name && isNick(name)) setNick(name);
+} catch { /* chế độ riêng tư */ }
+setMode(SOLO && !ONLINE ? 'puzzle' : saved ?? 'guess');
 translate();
 renderLang();
 setInterval(tick, 200);
@@ -615,7 +756,21 @@ const [, kind, id, ...rest] = location.pathname.split('/');
 if (kind === 'p' && isRoundId(id) && !rest.length) openLink(id); // trang link không mở socket, nên không thay tab đang chơi
 else {
   const code = kind === 'r' && !rest.length ? id?.toUpperCase() : '';
-  if (isRoomCode(code)) intent = { code };
+  // Từ trang GitHub Pages sang: làm luôn việc người chơi vừa chọn ở đó.
+  const wanted = SOLO ? null : /^#(play|invite)?(-guess)?(?::(.*))?$/.exec(location.hash);
+  if (wanted) {
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      const name = decodeURIComponent(wanted[3] ?? '');
+      if (name && isNick(name)) setNick(name);
+    } catch { /* tên hỏng thì bỏ */ }
+  }
+  if (wanted?.[1]) {
+    setMode(wanted[2] ? 'guess' : 'puzzle');
+    asked = wanted[1] === 'play' ? { queue: true, mode } : { create: true, mode };
+  }
+  if (isRoomCode(code)) asked = { code };
+  intent = asked;
   if (SOLO || intent || ['/', '/index.html'].includes(location.pathname)) net.open();
   else showFailed('not_found');
 }

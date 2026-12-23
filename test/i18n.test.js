@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ERROR_CODES, IDLE_REASONS, PEER_STATUSES, REPORT_REASONS } from '../shared/protocol.js';
-import { GAME_NAME } from '../shared/config.js';
+import { GAME_NAME, TOPICS } from '../shared/config.js';
 import { COLORS } from '../shared/palette.js';
 import { LAYOUTS } from '../shared/layouts.js';
 import { STR, pickLang, t } from '../web/i18n.js';
@@ -25,6 +25,7 @@ test('mọi mã của giao thức đều có chữ', () => {
     ...IDLE_REASONS.map((r) => `idle.${r}`),
     ...PEER_STATUSES.map((s) => `status.${s}`),
     ...['drawing', 'guessing', 'solved', 'offline', 'left'].map((s) => `gstatus.${s}`), // docs/guess-mode.md
+    ...TOPICS.map((id) => `topic.${id}`),
     ...REPORT_REASONS.map((r) => `reason.${r}`),
     ...COLORS.slice(1).map((_, i) => `color.${i + 1}`),
     ...Object.entries(LAYOUTS).flatMap(([n, l]) => l.pieces.map((_, i) => `pos.${n}.${i}`)),
@@ -33,8 +34,8 @@ test('mọi mã của giao thức đều có chữ', () => {
 });
 
 test('khóa dùng trong HTML và JS đều tồn tại', () => {
-  const used = [...read('index.html').matchAll(/data-i18n(?:-label)?="([^"]+)"/g)].map((m) => m[1]);
-  for (const file of ['app.js', 'guess.js', 'picture.js', 'reveal.js']) {
+  const used = [...read('index.html').matchAll(/data-i18n(?:-label|-placeholder)?="([^"]+)"/g)].map((m) => m[1]);
+  for (const file of ['app.js', 'guess.js', 'chat.js', 'picture.js', 'reveal.js']) {
     used.push(...[...read(file).matchAll(/(?:\bt|notify|goHome|showMessage)\('([\w.]+)'/g)].map((m) => m[1]));
     used.push(...[...read(file).matchAll(/say\([^'\n]*'([a-zA-Z][\w.]*)'(?=[,)])/g)].map((m) => m[1]));
   }
@@ -45,12 +46,12 @@ test('HTML không có script hay style inline (CSP)', () => {
   const html = read('index.html');
   assert.doesNotMatch(html, /\sstyle=|<style|\son\w+=|https?:\/\//);
   assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)/);
-  for (const file of ['app.js', 'guess.js', 'picture.js', 'reveal.js', 'i18n.js']) assert.doesNotMatch(read(file), /innerHTML|insertAdjacentHTML/);
+  for (const file of ['app.js', 'guess.js', 'chat.js', 'picture.js', 'reveal.js', 'i18n.js']) assert.doesNotMatch(read(file), /innerHTML|insertAdjacentHTML/);
 });
 
 test('tên game một chỗ, tên theme không lộ ra người chơi', () => {
   assert.ok(read('index.html').includes(`<title>${GAME_NAME}</title>`));
-  for (const file of ['index.html', 'app.js', 'guess.js', 'picture.js', 'i18n.js']) assert.doesNotMatch(read(file), /THEMES|Blinds Up|Paste Crew|Clack/);
+  for (const file of ['index.html', 'app.js', 'guess.js', 'chat.js', 'picture.js', 'i18n.js']) assert.doesNotMatch(read(file), /THEMES|Blinds Up|Paste Crew|Clack/);
 });
 
 test('ngôn ngữ mặc định và chữ lồng nhau', () => {
@@ -58,6 +59,10 @@ test('ngôn ngữ mặc định và chữ lồng nhau', () => {
   assert.equal(pickLang(null, 'fr'), 'en');
   assert.equal(pickLang('vi', 'en-US'), 'vi');
   assert.equal(t('yourPiece', { pos: '@pos.2.0' }), STR.en.yourPiece.replace('{pos}', STR.en['pos.2.0']));
+});
+
+test('tên người chơi không bị dịch như một khóa', () => {
+  assert.equal(t('playerLeft', { who: '@pos.2.0' }), STR.en.playerLeft.replace('{who}', '@pos.2.0'));
 });
 
 test('đồng hồ lấy mẫu RTT nhỏ nhất; nối lại giãn dần, có trần', () => {
