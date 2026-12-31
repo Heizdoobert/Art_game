@@ -40,7 +40,7 @@ test('mọi mã của giao thức đều có chữ', () => {
 
 test('khóa dùng trong HTML và JS đều tồn tại', () => {
   const used = [...read('index.html').matchAll(/data-i18n(?:-label|-placeholder)?="([^"]+)"/g)].map((m) => m[1]);
-  for (const file of ['app.js', 'guess.js', 'chat.js', 'picture.js', 'reveal.js', 'escape.js', 'people.js', 'scenes.js', 'blocks.js', 'duel.js']) {
+  for (const file of ['app.js', 'guess.js', 'chat.js', 'picture.js', 'reveal.js', 'escape.js', 'people.js', 'scenes.js', 'blocks.js', 'duel.js', 'farm.js', 'blocks-text.js']) {
     used.push(...[...read(file).matchAll(/(?:\bt|notify|goHome|showMessage)\('([\w.]+)'/g)].map((m) => m[1]));
     used.push(...[...read(file).matchAll(/say\([^'\n]*'([a-zA-Z][\w.]*)'(?=[,)])/g)].map((m) => m[1]));
   }

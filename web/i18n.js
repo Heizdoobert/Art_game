@@ -5,6 +5,7 @@ import { LANGS } from '../shared/config.js';
 import { BLOCKS_TEXT } from './blocks-text.js';
 import { DUEL_TEXT } from './duel-text.js';
 import { ESCAPE_TEXT } from './escape-text.js';
+import { FARM_TEXT } from './farm-text.js';
 
 export const STR = {
   vi: {
@@ -23,6 +24,7 @@ export const STR = {
     leaveStrangers: 'Bạn sẽ không quay lại được trận này.', leavePrivate: 'Khi phòng còn mở, bạn quay lại được bằng liên kết mời.',
     leftRoom: 'Bạn đã rời phòng.', backToRoom: 'Quay lại phòng', copyInvite: 'Chép liên kết mời', inviteIs: 'Liên kết mời: {link}',
     modeGuess: 'Vẽ & đoán', playGuess: 'Vẽ & đoán cùng người lạ',
+    modeFarm: 'Nông trại', modeFarmWhy: 'Trồng trọt, tưới tiêu, hái sấy. 4 người cùng tạo nông trại.',
     searchingGuess: 'Đang tìm người chơi cùng', needTwo: 'Cần ít nhất 2 người. Bạn sẽ chờ đến khi có người vào.',
     lobbyCountGuess: 'Đang có {count} trên 8 người', lobbyHostGuess: 'Bạn là chủ phòng. Cần ít nhất 2 người để bắt đầu.',
     person: 'Người {n}', youShort: 'bạn', points: '{n} điểm', turnOf: 'Lượt {turn}/{turns}', yourTurn: 'Bạn vẽ',
@@ -117,6 +119,7 @@ export const STR = {
     pitchSolo: 'Solo version: you draw one half, the other is a sample from the game. You see it all when time is up.', playSolo: 'Draw now', soloPlay: 'Draw alone',
     soloExplain: 'This version is for one player, so the {pos} is a sample drawing from the game.', noLinkSolo: 'This picture is only on your device. Download it to keep it.',
     modeAsk: 'Choose a game', modePuzzle: 'Join the pieces',
+    modeFarm: 'Farm', modeFarmWhy: 'Plant, water, harvest. 4 players growing a farm together.',
     openRoom: 'Join', badCode: 'A room code has 8 letters and digits. Please check it.',
     aloneHint: 'Friends need to open the link on another device, in another browser or in a private window.',
     leaveAsk: 'Leave this game?', stay: 'Stay', leavePuzzle: 'You cannot come back to this round.',
@@ -208,7 +211,7 @@ export const STR = {
     arcadeOpen: 'More games', arcadeTitle: 'Games on this device',
   },
 };
-for (const id of LANGS) Object.assign(STR[id], ESCAPE_TEXT[id], BLOCKS_TEXT[id], DUEL_TEXT[id]);
+for (const id of LANGS) Object.assign(STR[id], ESCAPE_TEXT[id], BLOCKS_TEXT[id], DUEL_TEXT[id], FARM_TEXT[id]);
 
 const stored = () => { try { return localStorage.getItem('lang'); } catch { return null; } };
 

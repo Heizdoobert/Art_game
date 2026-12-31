@@ -1,7 +1,8 @@
 import {
-  ESCAPE_LIVES, ESCAPE_MAX_PLAYERS, ESCAPE_MAX_TURNS, ESCAPE_TIME_MS, FEED_KEEP, GUESS_HINTS, GUESS_LAYOUT, GUESS_MAX_PLAYERS, GUESS_TWICE_MAX,
-  LANGS, MAX_GUESS_LENGTH, MAX_MESSAGE_BYTES, MAX_NAME_LENGTH, MAX_OPS, MODES, REACTIONS, RELAY_MAX_PLAYERS, RELAY_MIN_PLAYERS, RELAY_ROUNDS,
-  RELAY_TURN_MS, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, TOPICS,
+  ESCAPE_LIVES, ESCAPE_MAX_PLAYERS, ESCAPE_MAX_TURNS, ESCAPE_TIME_MS, FARM_CROPS, FARM_GRID_TILES, FARM_MAX_PLAYERS,
+  FARM_MIN_PLAYERS, FARM_SEASON_DAYS, FARM_YEAR_SEASONS,
+  FEED_KEEP, GUESS_HINTS, GUESS_LAYOUT, GUESS_MAX_PLAYERS, GUESS_TWICE_MAX, LANGS, MAX_GUESS_LENGTH, MAX_MESSAGE_BYTES, MAX_NAME_LENGTH, MAX_OPS, MODES,
+  REACTIONS, RELAY_MAX_PLAYERS, RELAY_MIN_PLAYERS, RELAY_ROUNDS, RELAY_TURN_MS, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, TOPICS,
 } from './config.js';
 import { CHALLENGES, limitAt } from './escape.js';
 import { isLayout } from './layouts.js';
@@ -15,7 +16,10 @@ export const GUESS_RESULTS = ['wrong', 'close', 'right', 'chat', 'react'];
 export const ESCAPE_PHASES = ['play', 'result', 'over'];
 export const RELAY_PHASES = ['draw', 'result', 'over'];
 export const RELAY_STATUSES = ['drawing', 'waiting', 'offline', 'left'];
-// Lấy mục đúng đầu tiên. safe, hit: lượt này đã thoát, đã dính.
+
+// Farm Mode (Stardew Valley inspired)
+export const FARM_PHASES = ['morning', 'growing', 'harvest', 'festival', 'over'];
+export const FARM_STATUSES = ['planting', 'waiting', 'offline', 'left'];
 export const ESCAPE_STATUSES = ['left', 'out', 'offline', 'safe', 'hit', 'playing'];
 export const PARTNERS = ['live', 'saved', 'seed'];
 export const PIECE_KINDS = ['live', 'left', 'saved', 'seed', 'removed'];
@@ -93,6 +97,11 @@ const CLIENT = {
   'guess.block': { round: isRoundId, seat: guessSeat },
   // `round` là mã của cả trận; `ms` tính từ startsAt.
   'escape.result': { round: isRoundId, turn: escapeTurn, win: bool, ms: int(0, ESCAPE_TIME_MS) },
+  // Farm actions
+  'farm.plant': { round: isRoundId, tile: int(0, 399), crop: oneOf(Object.keys(FARM_CROPS)) },
+  'farm.water': { round: isRoundId, tile: int(0, 399) },
+  'farm.harvest': { round: isRoundId, tile: int(0, 399) },
+  'farm.harvestAll': { round: isRoundId },
 };
 
 const peers = (v) =>
@@ -183,6 +192,17 @@ const SERVER = {
   'guess.feed': {
     round: isRoundId, items: (v) => array(v) && v.length <= FEED_KEEP && v.every((m) => isShape(m, saidShape) && saidFits(m)),
   },
+  // Farm server → client messages
+  'farm.state': {
+    round: isRoundId, day: int(1, FARM_SEASON_DAYS), season: oneOf(['spring', 'summer', 'fall', 'winter']),
+    year: int(1), phase: oneOf(FARM_PHASES), startsAt: time, endsAt: time, phaseStartsAt: time, phaseEndsAt: time,
+    seat: seat, grid: array, players: array, code: opt(isRoomCode),
+  },
+  'farm.delta': {
+    round: isRoundId, tiles: array(v => array(v)), phase: opt(oneOf(FARM_PHASES)), day: opt(int(1, FARM_SEASON_DAYS)),
+    season: opt(oneOf(['spring', 'summer', 'fall', 'winter'])), year: opt(int(1)), players: opt(array),
+  },
+  'farm.players': { round: isRoundId, players: array },
 };
 
 // Các ràng buộc giữa nhiều trường
@@ -222,6 +242,13 @@ const EXTRA = {
     m.pieces.every((p, i) =>
       isShape(p, { seat: (v) => v === i, kind: oneOf(PIECE_KINDS), ops: (v) => isOps(v, m.layout) }) &&
       (p.kind !== 'removed' || p.ops.length === 0)),
+  // Farm validators
+  'farm.state': (m) =>
+    m.seat < m.players.length && m.grid.length === FARM_MAX_PLAYERS * FARM_GRID_TILES &&
+    m.day >= 1 && m.day <= FARM_SEASON_DAYS && m.year >= 1 &&
+    m.startsAt < m.endsAt,
+  'farm.delta': (m) =>
+    m.tiles && m.tiles.every(t => t.index >= 0 && t.index < FARM_MAX_PLAYERS * FARM_GRID_TILES),
 };
 
 function isMessage(m, table) {

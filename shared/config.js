@@ -2,7 +2,7 @@
 
 export const PROTOCOL_VERSION = 5;
 
-export const MODES = ['puzzle', 'guess', 'relay', 'escape']; // ghép tranh, vẽ & đoán, relay, thoát nạn; client không gửi thì là puzzle
+export const MODES = ['puzzle', 'guess', 'relay', 'escape', 'farm']; // ghép tranh, vẽ & đoán, relay, thoát nạn; client không gửi thì là puzzle
 export const LOCAL_GAMES = ['blocks', 'xo', 'caro']; // chơi ngay trên máy, không thuộc MODES
 
 export const LANGS = ['vi', 'en'];
@@ -76,3 +76,66 @@ export const RELAY_MIN_PLAYERS = 2;
 export const RELAY_ROUNDS = 4;
 export const RELAY_TURN_MS = 30_000;
 export const RELAY_LAYOUT = 4;
+
+// Farm Mode (Stardew Valley inspired)
+export const FARM_MAX_PLAYERS = 4;
+export const FARM_MIN_PLAYERS = 2;
+export const FARM_LAYOUT = 4;           // 2×2 lưới, mỗi người 1 góc
+export const FARM_GRID_TILES = 100;     // 10×10 mỗi góc
+export const FARM_TILES_PER_ROW = 10;   // 10 ô trên mỗi hàng
+
+// Thời gian
+export const FARM_DAY_MS = 70_000;      // 1 ngày = 70s (20+30+20)
+export const FARM_SEASON_DAYS = 7;      // 7 ngày mỗi mùa
+export const FARM_YEAR_SEASONS = 4;     // xuân, hạ, thu, đông
+export const FARM_TICK_MS = 1_000;      // tick máy chủ = 1s
+
+// Giai đoạn (khớp với FARM_DAY_MS)
+export const FARM_MORNING_MS = 20_000;  // 20s chọn cây
+export const FARM_GROWING_MS = 30_000;  // 30s trồng/cầm
+export const FARM_HARVEST_MS = 20_000;  // 20s thu hoạch
+export const FARM_FESTIVAL_MS = 30_000; // 30s lễ hội cuối mùa
+
+// Cây trồng — 12 cây, 3 cây mỗi mùa
+export const FARM_CROPS = {
+  // Xuân
+  parsnip:       { days: 1, baseScore: 6,  season: 'spring' },
+  potato:        { days: 3, baseScore: 18, season: 'spring' },
+  cauliflower:   { days: 4, baseScore: 30, season: 'spring' },
+  // Hạ
+  tomato:        { days: 3, baseScore: 20, season: 'summer' },
+  corn:          { days: 4, baseScore: 30, season: 'summer' },
+  melon:         { days: 7, baseScore: 50, season: 'summer' },
+  // Thu
+  pumpkin:       { days: 7, baseScore: 60, season: 'fall' },
+  eggplant:      { days: 5, baseScore: 40, season: 'fall' },
+  yam:           { days: 4, baseScore: 35, season: 'fall' },
+  // Đông (4 cây mới)
+  winter_root:   { days: 7, baseScore: 40, season: 'winter' },
+  snow_yam:      { days: 7, baseScore: 50, season: 'winter' },
+  crocus:        { days: 7, baseScore: 30, season: 'winter' },
+};
+
+// Hệ số chất lượng
+export const FARM_QUALITY = {
+  normal: 1.0,
+  silver: 1.25,
+  gold:   1.5,
+  star:   2.0,
+};
+
+// Tưới biên
+export const FARM_WATER_BOOST = 2.0;      // cây đã tưới tăng 2× tốc độ
+export const FARM_WATER_COOLDOWN_MS = 5_000;  // có thể tưới lại cùng một ô sau 5s
+export const FARM_ACTION_COOLDOWN_MS = 500;   // giới hạn tốc độ trồng/thu hoạch
+
+// Hệ số điểm theo mùa
+export const FARM_SEASON_SCORE_MULT = {
+  spring: 1.0,
+  summer: 1.1,
+  fall:   1.2,
+  winter: 1.0,
+};
+
+// Biến thể năm ngắn cho matchmaking
+export const FARM_SHORT_SEASON_DAYS = 3;    // 3 ngày/mùa = 12 phút năm

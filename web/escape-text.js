@@ -2,6 +2,8 @@
 export const ESCAPE_TEXT = {
   vi: {
     modeEscape: 'Thoát nạn', modeEscapeWhy: 'Thử thách vài giây, ba mạng, càng lúc càng nhanh.', soloEscape: 'Chơi một mình',
+    modeFarm: 'Nông trại', modeFarmWhy: 'Trồng trọt, tưới tiêu, hái sấy. 4 người cùng tạo nông trại.',
+    actionHarvest: 'Thu hoạch',
   modeRelay: 'Tuyền relay', modeRelayWhy: 'Chuyền relay: lượt quay lượt 4 ván, điểm cộng cộng dồn.',
     playEscape: 'Thoát nạn cùng người lạ', escQuit: 'Lần chơi này sẽ không được tính.',
     escBest: 'Kỷ lục: {n}', escNext: 'Còn {n} điểm nữa để gặp bạn mới.', escAll: 'Bạn đã gặp đủ cả nhóm.',
@@ -42,6 +44,8 @@ export const ESCAPE_TEXT = {
   },
   en: {
     modeEscape: 'Close Call', modeEscapeWhy: 'Tiny challenges, three lives, faster and faster.', soloEscape: 'Play alone',
+    modeFarm: 'Farm', modeFarmWhy: 'Plant, water, harvest. 4 players growing a farm together.',
+    actionHarvest: 'Harvest',
     modeRelay: 'Relay Rush', modeRelayWhy: 'Turn-based relay: 4 rounds, scores accumulate.',
     playEscape: 'Close Call with strangers', escQuit: 'This run will not count.',
     escBest: 'Best: {n}', escNext: '{n} points to meet a new friend.', escAll: 'You have met the whole gang.',

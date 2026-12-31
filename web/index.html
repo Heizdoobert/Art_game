@@ -45,8 +45,11 @@
           <label class="mode"><input type="radio" name="mode" value="puzzle" aria-describedby="pitch"><b data-i18n="modePuzzle"></b></label>
           <label class="mode"><input type="radio" name="mode" value="relay" aria-describedby="pitch"><b data-i18n="modeRelay"></b></label>
           <label class="mode"><input type="radio" name="mode" value="escape" aria-describedby="pitch"><b data-i18n="modeEscape"></b></label>
+          <label class="mode"><input type="radio" name="mode" value="farm" aria-describedby="pitch"><b data-i18n="modeFarm"></b></label>
         </fieldset>
         <p id="pitch"></p>
+        <div id="announcer" aria-live="polite" class="sr-only"></div>
+        <div id="announcer-assertive" aria-live="assertive" class="sr-only"></div>
         <p id="e-best" hidden><b id="e-best-score"></b> <span id="e-best-next"></span></p>
         <button type="button" class="btn big primary" id="play" data-i18n="play"></button>
         <button type="button" class="btn quiet" id="levels" data-i18n="lvlOpen" hidden></button>
@@ -301,6 +304,32 @@
         <p class="small" id="rv-nolink" data-i18n="noLink" hidden></p>
         <div class="blocks" id="rv-blocks" hidden><p class="small" data-i18n="blockTitle"></p><div id="rv-block-list" class="actions"></div></div>
         <button type="button" class="btn danger" id="rv-remove" data-i18n="remove" hidden></button>
+      </div>
+    </section>
+
+    <section class="screen screen-farm" data-screen="farm" hidden>
+      <header class="draw-head">
+        <p class="timer" role="timer"><span class="timer-value"></span> <small data-i18n="seconds"></small></p>
+        <div class="prompt-box">
+          <h1 class="prompt" tabindex="-1" id="farm-phase"></h1>
+          <p class="g-sub" id="farm-season"></p>
+        </div>
+        <div class="map-box"><div class="map" aria-hidden="true"></div><p class="map-pos"></p></div>
+        <button type="button" class="btn quiet g-leave" data-i18n="leave"></button>
+      </header>
+      <div class="stage">
+        <div class="fit"><div class="cv"><canvas id="farm-grid" tabindex="0" role="img" aria-label="Farm grid" class="farm-grid"></canvas></div></div>
+        <p class="hint" id="farm-hint"></p>
+        <p class="limit" hidden></div>
+      </div>
+      <div class="tools">
+        <fieldset class="crop-selector" id="crop-selector" role="radiogroup" aria-label="Choose crop" hidden></fieldset>
+        <button type="button" class="btn primary" id="harvest-all" hidden data-i18n="farm.harvestAll"></button>
+      </div>
+      <div class="farm-foot">
+        <ul class="peers" data-i18n-label="players"></ul>
+        <p class="wait" id="wait"></p>
+        <div class="chat-slot"></div>
       </div>
     </section>
 

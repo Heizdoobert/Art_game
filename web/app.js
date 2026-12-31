@@ -7,6 +7,7 @@ import { createBlocks } from './blocks.js';
 import { createPad } from './draw.js';
 import { createDuel } from './duel.js';
 import { createEscape } from './escape.js';
+import { createFarm } from './farm.js';
 import { createGuess } from './guess.js';
 import { createRelay } from './relay.js';
 import { say, t, lang, setLang, translate } from './i18n.js';
@@ -106,12 +107,15 @@ function show(name) {
   if (LOCAL.includes(name)) intent = null;
   if (name !== 'blocks') blocks.stop();
   if (name !== 'duel') duel.stop();
-  if (!['draw', 'gpick', 'gwatch', 'gresult', 'eplay'].includes(name)) $('#leave').close();
+  if (name !== 'farm' && !['draw', 'gpick', 'gwatch', 'gresult', 'eplay'].includes(name)) $('#leave').close();
   document.body.dataset.screen = name;
   for (const el of document.querySelectorAll('.screen')) el.hidden = el.dataset.screen !== name;
   if (name !== 'draw') destroyPad();
-  if (name !== 'draw' && !name.startsWith('g')) guess.reset();
-  if (!name.startsWith('e')) escape.reset();
+  if (name !== 'draw' && !name.startsWith('g') && name !== 'farm') guess.reset();
+  if (name !== 'farm' && !name.startsWith('e')) escape.reset();
+  if (name === 'farm') {
+    // Farm has its own reset logic
+  }
   const heading = $(`.screen-${name} h1`);
   heading?.focus({ preventScroll: true });
   $(`.screen-${name}`).scrollTop = 0;
@@ -496,6 +500,17 @@ const handlers = {
   'relay.sync': (m) => relay.sync(m),
   'relay.feed': (m) => relay.feed(m),
 
+  'farm.state': (m) => {
+    if (m.phase === 'over' && superseded(m)) return;
+    asked = null;
+    round = null;
+    intent = null;
+    inRoom = true;
+    farm.state(m);
+  },
+  'farm.players': (m) => farm.players(m),
+  'farm.delta': (m) => farm.delta(m),
+
   rematch(m) {
     if (guess.phase) return guess.rematch(m);
     if (escape.phase) return escape.rematch(m);
@@ -644,6 +659,25 @@ const relay = createRelay({
   },
 });
 
+const farm = createFarm({
+  net,
+  people,
+  show,
+  screen: () => screen,
+  notify,
+  announce,
+  clearNotice,
+  goHome,
+  askLeave,
+  leaveServer,
+  copyInvite,
+  findNext: () => {
+    setPath('/');
+    show('loading');
+    start({ queue: true, mode: 'farm' });
+  },
+});
+
 // --- Trò chơi tại máy ---
 
 const local = { show, announce, back: () => show('arcade') };
@@ -663,6 +697,7 @@ function tick() {
   guess.tick();
   escape.tick();
   relay.tick();
+  farm.tick();
   if (screen === 'search' && search) {
     say($('#waited'), 'waitedFor', { s: Math.max(0, Math.floor((net.now() - search.since) / 1000)) });
     const { savedAt } = search;
@@ -766,11 +801,12 @@ function setMode(next) {
   $(`input[name=mode][value=${mode}]`).checked = true;
   const solo = SOLO && !ONLINE; // không có server thì không có chế độ Vẽ & đoán
   const escaping = mode === 'escape';
-  say($('#play'), escaping ? (solo ? 'soloEscape' : 'playEscape') : solo ? 'playSolo' : mode === 'guess' ? 'playGuess' : 'play');
+  const farming = mode === 'farm';
+  say($('#play'), escaping ? (solo ? 'soloEscape' : 'playEscape') : farming ? (solo ? 'playSolo' : 'playFarm') : solo ? 'playSolo' : mode === 'guess' ? 'playGuess' : 'play');
   $('#home-name').hidden = solo || mode === 'puzzle';
-  say($('#pitch'), escaping ? 'modeEscapeWhy' : solo ? 'pitchSolo' : mode === 'guess' ? 'pitchGuess' : 'pitch');
-  if (!solo) $('#solo').hidden = !escaping && (!SOLO || mode === 'guess');
-  say($('#solo'), escaping ? 'soloEscape' : 'soloPlay');
+  say($('#pitch'), escaping ? 'modeEscapeWhy' : farming ? 'modeFarmWhy' : solo ? 'pitchSolo' : mode === 'guess' ? 'pitchGuess' : 'pitch');
+  if (!solo) $('#solo').hidden = !escaping && !farming && (!SOLO || mode === 'guess');
+  say($('#solo'), escaping ? 'soloEscape' : farming ? 'soloFarm' : 'soloPlay');
   escape.home(escaping);
 }
 // Chỉ nhớ khi người chơi tự chọn. Khóa cũ `mode` từng được ghi cả khi không ai chọn, nên bỏ.

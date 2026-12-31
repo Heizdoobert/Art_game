@@ -9,13 +9,14 @@ import { parseClient } from '../shared/protocol.js';
 import { pathOf } from './http.js';
 import { isForbidden } from './chat.js';
 import { createEscape } from './escape.js';
+import { createFarm } from './farm.js';
 import { createGuess } from './guess.js';
 import { createRelay } from './relay.js';
 import { createBucket, createLimiter } from './limits.js';
 import { planRooms } from './matchmaker.js';
 import { createRoom } from './room.js';
 
-const GAMES = { puzzle: createRoom, guess: createGuess, relay: createRelay, escape: createEscape };
+const GAMES = { puzzle: createRoom, guess: createGuess, relay: createRelay, escape: createEscape, farm: createFarm };
 
 // Mã đóng socket. Client không tự nối lại khi nhận hai mã đầu.
 export const CLOSE = { replaced: 4000, version: 4001, goingAway: 1001 };

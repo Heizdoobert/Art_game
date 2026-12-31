@@ -27,6 +27,11 @@ export function buildPages(out, online = '') {
   }
   edit('net.js', (s) => s.replace("ONLINE = ''", `ONLINE = '${online}'`));
   edit('theme.js', (s) => s.replace('href="/themes/', 'href="./themes/'));
+  // Hide farm mode radio when SOLO && !ONLINE (GitHub Pages static build)
+  edit('index.html', (s) => {
+    const script = '</script>\n<script>\ndocument.addEventListener("DOMContentLoaded",function(){\n  var farm=document.querySelector(\'input[value="farm"]\');\n  if(farm&&!window.ONLINE&&window.SOLO){\n    farm.closest("label").hidden=true;\n  }\n});\n</script><script type="module">';
+    return s.replace('</script>\n<script type="module"', script);
+  });
   for (const file of readdirSync(join(out, 'themes'))) {
     edit(join('themes', file), (s) => s.replace(/url\((["']?)\/assets\//g, 'url($1../assets/'));
   }
