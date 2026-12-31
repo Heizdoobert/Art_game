@@ -20,10 +20,12 @@ export function isOp(op, layout) {
 const points = (ops) => ops.reduce((n, op) => n + (op.p ? op.p.length / 2 : 0), 0);
 
 // draw.set: ghi đè op thứ i hoặc nối vào cuối. Trả false và giữ nguyên `ops` nếu không hợp lệ.
-export function setOp(ops, i, op, layout) {
+// Tham số thứ 5 là total hiện tại của `ops`, dùng bởi cleanOps; bỏ đó thì tính points(ops) lần.
+export function setOp(ops, i, op, layout, _total) {
   if (!intIn(i, 0, Math.min(ops.length, MAX_OPS - 1)) || !isOp(op, layout)) return false;
   const replaced = i < ops.length ? points([ops[i]]) : 0;
-  if (points(ops) - replaced + points([op]) > MAX_POINTS) return false;
+  const total = _total !== undefined ? _total : points(ops);
+  if (total - replaced + points([op]) > MAX_POINTS) return false;
   ops[i] = op;
   return true;
 }
@@ -31,7 +33,11 @@ export function setOp(ops, i, op, layout) {
 // draw.sync: giữ các op hợp lệ, bỏ op sai hoặc vượt giới hạn.
 export function cleanOps(raw, layout) {
   const ops = [];
-  if (Array.isArray(raw)) for (const op of raw) setOp(ops, ops.length, op, layout);
+  let total = 0;
+  if (Array.isArray(raw)) for (const op of raw) {
+    // i === ops.length, so setOp appends: check becomes total + op points <= MAX_POINTS.
+    if (setOp(ops, ops.length, op, layout, total)) total += op.p ? op.p.length / 2 : 0;
+  }
   return ops;
 }
 

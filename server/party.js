@@ -66,11 +66,14 @@ export function createParty(deps, { players, code = null }, game) {
 
   // Chủ phòng là người vào sớm nhất đang kết nối.
   const host = () => online()[0];
-  const tellLobby = (p) =>
+  const tellLobby = (p) => {
+    const on = online();
+    const h = on[0];
     tell(p, {
-      t: 'lobby', mode: game.mode, code, count: online().length, isHost: p === host(), expiresAt,
-      ...(game.names && { names: online().map((q) => q.name ?? null) }),
+      t: 'lobby', mode: game.mode, code, count: on.length, isHost: p === h, expiresAt,
+      ...(game.names && { names: on.map((q) => q.name ?? null) }),
     });
+  };
 
   function openLobby() {
     state = 'lobby';
