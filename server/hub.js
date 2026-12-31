@@ -10,11 +10,12 @@ import { pathOf } from './http.js';
 import { isForbidden } from './chat.js';
 import { createEscape } from './escape.js';
 import { createGuess } from './guess.js';
+import { createRelay } from './relay.js';
 import { createBucket, createLimiter } from './limits.js';
 import { planRooms } from './matchmaker.js';
 import { createRoom } from './room.js';
 
-const GAMES = { puzzle: createRoom, guess: createGuess, escape: createEscape };
+const GAMES = { puzzle: createRoom, guess: createGuess, relay: createRelay, escape: createEscape };
 
 // Mã đóng socket. Client không tự nối lại khi nhận hai mã đầu.
 export const CLOSE = { replaced: 4000, version: 4001, goingAway: 1001 };

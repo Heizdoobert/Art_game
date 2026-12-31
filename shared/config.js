@@ -2,7 +2,7 @@
 
 export const PROTOCOL_VERSION = 5;
 
-export const MODES = ['puzzle', 'guess', 'escape']; // ghép tranh, vẽ & đoán, thoát nạn; client không gửi thì là puzzle
+export const MODES = ['puzzle', 'guess', 'relay', 'escape']; // ghép tranh, vẽ & đoán, relay, thoát nạn; client không gửi thì là puzzle
 export const LOCAL_GAMES = ['blocks', 'xo', 'caro']; // chơi ngay trên máy, không thuộc MODES
 
 export const LANGS = ['vi', 'en'];
@@ -69,3 +69,10 @@ export const ESCAPE_STEP_TURNS = 4; // cứ ngần này lượt thì giờ ngắ
 export const ESCAPE_READY_MS = 2_000;
 export const ESCAPE_RESULT_MS = 2_000;
 export const ESCAPE_MAX_TURNS = 60; // chỉ cho phòng
+
+// Relay Rush
+export const RELAY_MAX_PLAYERS = 4;
+export const RELAY_MIN_PLAYERS = 2;
+export const RELAY_ROUNDS = 4;
+export const RELAY_TURN_MS = 30_000;
+export const RELAY_LAYOUT = 4;

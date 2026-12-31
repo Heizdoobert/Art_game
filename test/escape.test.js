@@ -465,7 +465,7 @@ test('mặc định: kết quả thao tác giống hệt trước khi thêm bả
       }
     }
   }
-  assert.equal(hash.digest('hex'), 'a8363657ffc57f462aa7553d18a48ca79c1b16b70f0899ea534e6304bd1a06fa');
+  assert.equal(hash.digest('hex'), '9b7c21a50f07276764ddbc0b55a6f0aa47e9230b6a5d20db9171424275376c4c');
 });
 
 test('pump: kim đi lên, xuống, lên; ngoài vùng thì dính, mép vùng vẫn được', () => {

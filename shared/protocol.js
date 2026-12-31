@@ -1,17 +1,20 @@
 import {
   ESCAPE_LIVES, ESCAPE_MAX_PLAYERS, ESCAPE_MAX_TURNS, ESCAPE_TIME_MS, FEED_KEEP, GUESS_HINTS, GUESS_LAYOUT, GUESS_MAX_PLAYERS, GUESS_TWICE_MAX,
-  LANGS, MAX_GUESS_LENGTH, MAX_MESSAGE_BYTES, MAX_NAME_LENGTH, MAX_OPS, MODES, REACTIONS, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, TOPICS,
+  LANGS, MAX_GUESS_LENGTH, MAX_MESSAGE_BYTES, MAX_NAME_LENGTH, MAX_OPS, MODES, REACTIONS, RELAY_MAX_PLAYERS, RELAY_MIN_PLAYERS, RELAY_ROUNDS,
+  RELAY_TURN_MS, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, TOPICS,
 } from './config.js';
 import { CHALLENGES, limitAt } from './escape.js';
 import { isLayout } from './layouts.js';
 import { isOp, isOps } from './ops.js';
 
-export const STATES = ['idle', 'queued', 'lobby', 'starting', 'drawing', 'closing', 'reveal', 'guessing', 'escaping'];
+export const STATES = ['idle', 'queued', 'lobby', 'starting', 'drawing', 'closing', 'reveal', 'guessing', 'escaping', 'relaying'];
 export const PEER_STATUSES = ['drawing', 'done', 'offline', 'left'];
 export const GUESS_PHASES = ['pick', 'draw', 'result', 'over'];
 export const GUESS_STATUSES = ['drawing', 'guessing', 'solved', 'offline', 'left'];
 export const GUESS_RESULTS = ['wrong', 'close', 'right', 'chat', 'react'];
 export const ESCAPE_PHASES = ['play', 'result', 'over'];
+export const RELAY_PHASES = ['draw', 'result', 'over'];
+export const RELAY_STATUSES = ['drawing', 'waiting', 'offline', 'left'];
 // Lấy mục đúng đầu tiên. safe, hit: lượt này đã thoát, đã dính.
 export const ESCAPE_STATUSES = ['left', 'out', 'offline', 'safe', 'hit', 'playing'];
 export const PARTNERS = ['live', 'saved', 'seed'];
@@ -82,6 +85,7 @@ const CLIENT = {
   'draw.sync': { round: isRoundId, ops: (v) => array(v) && v.length <= MAX_OPS },
   'draw.final': { round: isRoundId },
   done: { round: isRoundId, value: bool },
+  'relay.start': {}, // client requests relay start (sent after lobby, only host)
   rematch: { round: isRoundId },
   'guess.pick': { round: isRoundId, i: int(0, 2) },
   'guess.say': { round: isRoundId, text: guessText },
@@ -167,6 +171,14 @@ const SERVER = {
     players: escapePlayers, challenge: opt((v) => typeof v === 'string' && Object.hasOwn(CHALLENGES, v)), seed: opt(int(0, 2 ** 32 - 1)),
   },
   'escape.players': { round: isRoundId, turn: escapeTurn, players: escapePlayers },
+  'relay.state': {
+    round: isRoundId, turn: int(1), turns: int(1), seat: seat, phase: oneOf(RELAY_PHASES), startsAt: time, endsAt: time,
+    current: seat, status: oneOf(RELAY_STATUSES), ops: opt(array), players: opt(array), code: opt(isRoomCode),
+  },
+  'relay.players': { round: isRoundId, players: opt(array) },
+  'relay.set': { round: isRoundId, i: int(0, MAX_OPS - 1), op: (v) => v !== null && typeof v === 'object' },
+  'relay.trim': { round: isRoundId, n: int(0, MAX_OPS) },
+  'relay.sync': { round: isRoundId, ops: (v) => array(v) && v.length <= MAX_OPS },
   'guess.said': saidShape,
   'guess.feed': {
     round: isRoundId, items: (v) => array(v) && v.length <= FEED_KEEP && v.every((m) => isShape(m, saidShape) && saidFits(m)),

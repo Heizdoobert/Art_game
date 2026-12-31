@@ -8,6 +8,7 @@ import { createPad } from './draw.js';
 import { createDuel } from './duel.js';
 import { createEscape } from './escape.js';
 import { createGuess } from './guess.js';
+import { createRelay } from './relay.js';
 import { say, t, lang, setLang, translate } from './i18n.js';
 import { HOME, ONLINE, SOLO, api, createNet } from './net.js';
 import { createPeople } from './people.js';
@@ -488,6 +489,12 @@ const handlers = {
   'guess.hint': (m) => guess.hint(m),
   'guess.said': (m) => (escape.phase ? escape : guess).said(m),
   'guess.feed': (m) => (escape.phase ? escape : guess).feed(m),
+  'relay.state': (m) => relay.state(m),
+  'relay.players': (m) => relay.players(m),
+  'relay.set': (m) => relay.set(m),
+  'relay.trim': (m) => relay.trim(m),
+  'relay.sync': (m) => relay.sync(m),
+  'relay.feed': (m) => relay.feed(m),
 
   rematch(m) {
     if (guess.phase) return guess.rematch(m);
@@ -615,6 +622,25 @@ const escape = createEscape({
     setPath('/');
     show('loading');
     start({ queue: true, mode: 'escape' });
+  },
+});
+
+const relay = createRelay({
+  net,
+  people,
+  show,
+  screen: () => screen,
+  notify,
+  announce,
+  clearNotice,
+  goHome,
+  askLeave,
+  leaveServer,
+  copyInvite,
+  findNext: () => {
+    setPath('/');
+    show('loading');
+    start({ queue: true, mode: 'relay' });
   },
 });
 
