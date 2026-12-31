@@ -50,6 +50,19 @@ export function createFarm(deps, { players, code, shortYear = false }) {
 
   const { members, all, tell, tellAll, arm } = party;
 
+  // --- Party state tracking (for leave/rematch flow) ---
+  let partyState = 'starting';
+  function setPartyState(newState) { partyState = newState; }
+
+  // --- Timer reference for cleanup ---
+  let activeTimer = null;
+
+  // --- Close/cleanup handler for party exit ---
+  function closed() { if (activeTimer) { clearTimeout(activeTimer); activeTimer = null; } }
+
+  // --- Track timer for cleanup ---
+  function trackTimer(timer) { activeTimer = timer; }
+
   // --- Grid state: 400 tiles with {crop, stage, watered, wateredTicks, totalGrowthTicks, plantedDay, readyAt} ---
   const createTile = () => ({
     crop: null, stage: 0, watered: false, wateredTicks: 0, totalGrowthTicks: 0,
