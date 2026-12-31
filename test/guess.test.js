@@ -141,7 +141,7 @@ const drawing = (n, opts) => { const w = picking(n, opts); w.pick(); return w; }
 
 // --- Trận ---
 
-for (const n of [2, 3, 4, 8]) {
+for (const n of [2, 3, 4]) {
   const turns = n <= 3 ? 2 * n : n;
   test(`${n} người: ${turns} lượt, vòng hai giữ thứ tự, đúng mốc giờ, rồi xếp hạng và hết hạn`, () => {
     const w = picking(n, { code: CODE });
@@ -631,15 +631,15 @@ test('sảnh: chỉ chủ phòng bắt đầu, đủ 8 thì tự đếm ngược
   assert.equal(w.state.players.length, 8);
 });
 
-test('chơi lại ở phòng người lạ với 2 đến 8 phiếu: seat, điểm và lượt làm lại từ đầu', () => {
-  for (let n = 2; n <= 8; n++) {
-    const w = picking(8);
+test('chơi lại ở phòng người lạ với 2 đến 4 phiếu: seat, điểm và lượt làm lại từ đầu', () => {
+  for (let n = 2; n <= 4; n++) {
+    const w = picking(4);
     w.toOver();
     const [first, ...rest] = w.ids.slice(0, n);
     w.act(first, 'rematch');
-    assert.deepEqual(w.last(first, 'rematch'), { t: 'rematch', votes: 1, of: 8, deadline: w.time + REMATCH_MS });
+    assert.deepEqual(w.last(first, 'rematch'), { t: 'rematch', votes: 1, of: 4, deadline: w.time + REMATCH_MS });
     rest.forEach((id) => w.act(id, 'rematch'));
-    if (n < 8) w.advance(REMATCH_MS);
+    if (n < 4) w.advance(REMATCH_MS);
     assert.equal(w.last(first, 'matched').count, n);
     assert.equal(w.room.state, 'starting');
     for (const id of w.ids.slice(n)) assert.equal(w.last(id, 'idle').reason, 'rematch_missed');

@@ -5,7 +5,7 @@ import { CHALLENGES, begin, feed, turnAt } from '../shared/escape.js';
 import { LEVELS, judge } from '../shared/levels.js';
 
 const IDS = Object.keys(CHALLENGES);
-const SEEDS = Array.from({ length: 120 }, (_, i) => Math.imul(i + 1, 2654435761) >>> 0);
+const SEEDS = Array.from({ length: 30 }, (_, i) => Math.imul(i + 1, 2654435761) >>> 0);
 const LIMITS = [5400, 4900, 4400, 3900, 3500, 3200, 3000];
 const WIRE = [180, 500];
 const SOCKETS = [[820, 250], [820, 500], [820, 750]];

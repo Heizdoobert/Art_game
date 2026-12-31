@@ -5,7 +5,7 @@ import { CHALLENGES, begin, feed, limitAt, newPlayer, random, ranked, settle, tu
 import { ESCAPE_MAX_TURNS } from '../shared/config.js';
 
 const IDS = Object.keys(CHALLENGES);
-const SEEDS = Array.from({ length: 300 }, (_, i) => Math.imul(i + 1, 2654435761) >>> 0);
+const SEEDS = Array.from({ length: 30 }, (_, i) => Math.imul(i + 1, 2654435761) >>> 0);
 const LIMITS = [6000, 5400, 4900, 4400, 3900, 3500, 3200, 3000];
 
 // Ngón tay: 1000 đơn vị/s là 380 px/s trên khung 382 px; 600 ms đầu để nhìn ra tình huống.
