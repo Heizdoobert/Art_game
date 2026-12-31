@@ -48,6 +48,7 @@
         <p id="pitch"></p>
         <p id="e-best" hidden><b id="e-best-score"></b> <span id="e-best-next"></span></p>
         <button type="button" class="btn big primary" id="play" data-i18n="play"></button>
+        <button type="button" class="btn quiet" id="levels" data-i18n="lvlOpen" hidden></button>
         <button type="button" class="btn quiet" id="invite" data-i18n="invite"></button>
         <label class="name-field" id="home-name"><span data-i18n="nameLabel"></span><input class="nick" type="text" autocomplete="nickname" spellcheck="false" enterkeyhint="done" data-i18n-placeholder="nameHint"></label>
         <form class="code-form" id="code-form" novalidate>
@@ -218,6 +219,13 @@
       </div>
     </section>
 
+    <section class="screen screen-emap" data-screen="emap" hidden>
+      <h1 class="title" tabindex="-1" data-i18n="lvlOpen"></h1>
+      <p class="g-meta" id="em-total"></p>
+      <ol id="em-grid" data-i18n-label="lvlOpen"></ol>
+      <div class="dock"><button type="button" class="btn quiet" id="em-home" data-i18n="home"></button></div>
+    </section>
+
     <section class="screen screen-eplay" data-screen="eplay" hidden>
       <header class="draw-head">
         <p class="timer" role="timer"><span class="timer-value"></span> <small data-i18n="seconds"></small></p>
@@ -239,6 +247,7 @@
 
     <section class="screen screen-eover" data-screen="eover" hidden>
       <h1 class="title" tabindex="-1" id="eo-title"></h1>
+      <p id="eo-stars" role="img" hidden></p>
       <p class="g-meta" id="eo-sum"></p>
       <div class="note" id="eo-note">
         <canvas id="eo-hero" aria-hidden="true"></canvas>
@@ -249,11 +258,15 @@
       <div class="dock">
         <p class="votes" id="eo-votes" hidden></p>
         <div class="actions actions-next">
+          <button type="button" class="btn big primary" id="eo-level" data-i18n="lvlNext" hidden></button>
           <button type="button" class="btn big primary" id="eo-again"></button>
           <button type="button" class="btn big quiet" id="eo-next" data-i18n="next"></button>
           <button type="button" class="btn big quiet" id="eo-invite" data-i18n="copyInvite" hidden></button>
         </div>
-        <div class="actions"><button type="button" class="btn quiet" id="eo-home" data-i18n="home"></button></div>
+        <div class="actions">
+          <button type="button" class="btn quiet" id="eo-map" data-i18n="lvlMap" hidden></button>
+          <button type="button" class="btn quiet" id="eo-home" data-i18n="home"></button>
+        </div>
       </div>
     </section>
 
