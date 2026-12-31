@@ -22,7 +22,7 @@ ul { list-style: none; padding: 0; }
 .prompt { font-size: var(--size-prompt); margin: 0; }
 .prompt.long { font-size: var(--size-prompt-long); }
 h1[tabindex="-1"]:focus { outline: none; } /* tiêu đề chỉ nhận focus để trình đọc màn hình đọc */
-:focus-visible, label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+:focus-visible, label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .small { font-size: .875rem; }
 
 button, input, select { font: inherit; color: inherit; }

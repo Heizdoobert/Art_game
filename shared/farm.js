@@ -72,7 +72,7 @@ export function getCropColor(crop) {
   const colors = {
     parsnip: '#88c070', potato: '#738275', cauliflower: '#81a1c1',
     tomato: '#bf616a', corn: '#ebcb8b', melon: '#a3be8c',
-    pumpkin: '#dante95', eggplant: '#b48ead', yam: '#88c070',
+    pumpkin: '#daa520', eggplant: '#b48ead', yam: '#88c070',
     winter_root: '#81a1c1', snow_yam: '#ebcb8b', crocus: '#a3be8c',
   };
   return colors[crop] || '#616e73';

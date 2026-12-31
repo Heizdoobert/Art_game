@@ -30,6 +30,8 @@ export const IDLE_REASONS = ['cancelled', 'replaced', 'rematch_failed', 'rematch
 export const ERROR_CODES = [
   'version', 'bad_message', 'bad_op', 'wrong_state', 'rate_limited', 'room_unavailable', 'not_allowed', // WebSocket
   'bad_request', 'forbidden', 'not_found', // chỉ HTTP, cùng 'rate_limited'
+  // Farm-specific error codes
+  'wrong_phase', 'not_your_tile', 'bad_tile', 'tile_occupied', 'bad_crop', 'wrong_season', 'already_harvested', 'not_ready', 'cooldown',
 ];
 export const REPORT_REASONS = ['sexual', 'hate', 'harassment', 'personal_info', 'other'];
 
@@ -145,6 +147,12 @@ export const farmTile = (v) =>
 export const farmGrid = (v) =>
   array(v) && v.length === FARM_MAX_PLAYERS * FARM_GRID_TILES && v.every(farmTile);
 
+const deltaTile = (v) =>
+  v !== null && typeof v === 'object' && !Array.isArray(v) &&
+  Number.isInteger(v.index) && 0 <= v.index && v.index < 400 &&
+  int(0, 5)(v.stage) && bool(v.watered) && int(0)(v.wateredTicks) && int(0)(v.totalGrowthTicks) &&
+  int(0)(v.readyAt) && opt(time)(v.lastWateredAt);
+
 export const farmPlayers = (v) =>
   array(v) && v.length >= FARM_MIN_PLAYERS && v.length <= FARM_MAX_PLAYERS &&
   v.every((p, i) => isShape(p, {
@@ -216,7 +224,7 @@ const SERVER = {
     seat: seat, grid: array, players: array, code: opt(isRoomCode),
   },
   'farm.delta': {
-    round: isRoundId, tiles: array(v => array(v)), phase: opt(oneOf(FARM_PHASES)), day: opt(int(1, FARM_SEASON_DAYS)),
+    round: isRoundId, tiles: (v) => array(v) && v.every(deltaTile), phase: opt(oneOf(FARM_PHASES)), day: opt(int(1, FARM_SEASON_DAYS)),
     season: opt(oneOf(['spring', 'summer', 'fall', 'winter'])), year: opt(int(1)), players: opt(array),
   },
   'farm.players': { round: isRoundId, players: array },
@@ -263,9 +271,11 @@ const EXTRA = {
   'farm.state': (m) =>
     m.seat < m.players.length && m.grid.length === FARM_MAX_PLAYERS * FARM_GRID_TILES &&
     m.day >= 1 && m.day <= FARM_SEASON_DAYS && m.year >= 1 &&
-    m.startsAt < m.endsAt,
+    m.startsAt < m.endsAt &&
+    (m.phase !== 'festival' || m.day === FARM_SEASON_DAYS),
   'farm.delta': (m) =>
-    m.tiles && m.tiles.every(t => t.index >= 0 && t.index < FARM_MAX_PLAYERS * FARM_GRID_TILES),
+    m.tiles && m.tiles.every(t => t.index >= 0 && t.index < FARM_MAX_PLAYERS * FARM_GRID_TILES) &&
+    m.tiles.every(t => t.stage >= 0 && t.stage <= 5 && Number.isFinite(t.stage)),
 };
 
 function isMessage(m, table) {
