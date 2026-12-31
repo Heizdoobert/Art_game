@@ -1,13 +1,13 @@
 # Chế độ Thoát nạn: hợp đồng chung
 
-Tên trong game: "Thoát nạn" / "Close Call" (tạm). Một chuỗi thử thách vài giây, mỗi thử thách một câu lệnh; hỏng thì có tai nạn buồn cười vô hại và mất một mạng. Hai chế độ cũ (`puzzle`, `guess`) giữ nguyên. Bản thiết kế ngày 2026-12-23, đã làm. Các con số là ước đoán đầu, chỉnh sau khi chơi thử.
+Tên trong game: "Thoát nạn" / "Close Call" (tạm). Một chuỗi thử thách vài giây, mỗi thử thách một câu lệnh; hỏng thì có tai nạn buồn cười vô hại và mất một mạng. Hai chế độ cũ (`puzzle`, `guess`) giữ nguyên. Bản thiết kế ngày 2026-12-23. 50 màn chơi và 8 thử thách thêm sau (tổng cộng 16) nằm ở `docs/escape-levels.md`.
 
-Lúc làm, hai người làm song song: người A làm `shared/` và `server/`, người B làm `web/`. Xem "Chia việc".
+Hai người làm song song: người A làm `shared/` và `server/`, người B làm `web/`. Xem "Chia việc".
 
 ## Luật
 
 - 3 mạng. Làm sai hoặc hết giờ: mất 1 mạng. Hết mạng: bị loại.
-- Thứ tự thử thách xáo theo từng túi 8: gặp đủ 8 rồi mới lặp, và thử thách đầu túi mới khác thử thách cuối túi cũ.
+- Thứ tự thử thách xáo theo từng túi 16: gặp đủ 16 rồi mới lặp, và thử thách đầu túi mới khác thử thách cuối túi cũ.
 - Giờ mỗi thử thách: `max(3000, làm tròn trăm(6000 * 0.9^bậc))` ms, `bậc = floor((lượt - 1) / 4)`.
 
 | Lượt | 1-4 | 5-8 | 9-12 | 13-16 | 17-20 | 21-24 | 25-28 | từ 29 |
@@ -64,7 +64,7 @@ Trang bị ẩn (`visibilitychange`) khi đang `play`: bỏ lượt dở, lúc q
 
 ## Luật thuần (`shared/escape.js`)
 
-Một file cho luật và phần logic của cả 8 thử thách, chỉ import `config.js`. Một file vì các thử thách dùng chung vài hàm hình học và mỗi cái chỉ 15-30 dòng. Không `Date`, `Math.random`, DOM. Phần vẽ nằm riêng ở `web/scenes.js`, vì server không cần.
+Một file cho luật và phần logic của cả 16 thử thách, chỉ import `config.js`. Một file vì các thử thách dùng chung vài hàm hình học và mỗi cái chỉ 15-30 dòng. Không `Date`, `Math.random`, DOM. Phần vẽ nằm riêng ở `web/scenes.js`, vì server không cần.
 
 ```js
 random(seed)               // mulberry32: hàm trả số trong [0, 1)
@@ -73,7 +73,7 @@ turnAt(seed, turn)         // { challenge, seed, limit }: thử thách và seed 
 newPlayer()                // { score: 0, gained: 0, lives: 3, streak: 0, out: null }
 settle(p, turn, win, ms, limit) // sửa p; hết mạng thì p.out = turn
 ranked(players)            // bản sao có thêm `rank`, sắp theo out (null trên cùng), rồi score; bằng cả hai thì cùng rank
-CHALLENGES                 // { bridge, umbrella, shark, boat, wire, window, bee, pigeons }
+CHALLENGES                 // { bridge, umbrella, shark, boat, wire, window, bee, pigeons, pump, raft, jump, stones, plates, dodge, faucet, maze }
 begin(challenge, seed, limit) // { challenge, limit, s, done: null, at: null, last: null }
 feed(play, e)              // đưa một sự kiện vào, sửa và trả play
 ```
@@ -112,7 +112,7 @@ Kiểm thử bằng `node --test`: `begin(...)` rồi `feed` một mảng sự k
 
 ## Hằng số (`shared/config.js`)
 
-`PROTOCOL_VERSION = 4` (tab cũ mở liên kết phòng riêng của chế độ mới sẽ được báo tải lại), `MODES = ['puzzle', 'guess', 'escape']`, `ESCAPE_MAX_PLAYERS = 4`, `ESCAPE_LIVES = 3`, `ESCAPE_LIFE_STREAK = 10`, `ESCAPE_TIME_MS = 6_000`, `ESCAPE_MIN_TIME_MS = 3_000`, `ESCAPE_STEP_TURNS = 4`, `ESCAPE_READY_MS = 2_000`, `ESCAPE_RESULT_MS = 2_000`, `ESCAPE_MAX_TURNS = 60`. Dùng lại `LATE_MS` (1500).
+`PROTOCOL_VERSION = 5` (tab cũ mở liên kết phòng riêng của chế độ mới sẽ được báo tải lại), `MODES = ['puzzle', 'guess', 'escape']`, `ESCAPE_MAX_PLAYERS = 4`, `ESCAPE_LIVES = 3`, `ESCAPE_LIFE_STREAK = 10`, `ESCAPE_TIME_MS = 6_000`, `ESCAPE_MIN_TIME_MS = 3_000`, `ESCAPE_STEP_TURNS = 4`, `ESCAPE_READY_MS = 2_000`, `ESCAPE_RESULT_MS = 2_000`, `ESCAPE_MAX_TURNS = 60`. Dùng lại `LATE_MS` (1500).
 
 ## Client gửi
 
@@ -173,7 +173,7 @@ Dùng nguyên khung chat và `isForbidden` của `server/chat.js`. Không có đ
 - Người còn sống đọc được tin và gửi được cảm xúc nhanh, nhưng ô nhập chữ bị ẩn, để bàn phím điện thoại không che màn chơi. Bấm nút cảm xúc không được lấy mất focus của khung chơi. Người bị loại và mọi người ở `over` có khung đầy đủ. Đây là luật hiển thị, server không chặn.
 - Không lưu điểm, kết quả hay chữ xuống DB hoặc log.
 
-## Tám thử thách
+## Tám thử thách đầu
 
 Khung vuông 1000 x 1000, gốc trên trái, y đi xuống. Trên điện thoại 390 px, khung rộng khoảng 382 px: 1 đơn vị = 0,38 px, 115 đơn vị = 44 px.
 
@@ -183,7 +183,7 @@ Quy tắc chung:
 
 - Nét chưa đạt thì biến mất khi nhấc tay, vẽ lại được. Chỉ những chỗ ghi "dính ngay" mới thua trước khi hết giờ.
 - Phân biệt đúng sai không bao giờ chỉ bằng màu.
-- Bốn thử thách chọn đích (cá mập, thuyền, dây, bồ câu) dùng chung `s.pick`, chỉ số trong mảng đích: `left`/`up` về đích trước còn dùng được, `right`/`down` sang đích sau (vòng tròn), `ok` tác động như chạm vào đích. Bắt đầu ở đích dùng được đầu tiên; đích vừa xong thì tự nhảy sang đích kế tiếp. Khung chọn chỉ vẽ khi người chơi đang dùng bàn phím.
+- Các thử thách chọn đích (cá mập, thuyền, dây, bồ câu; phiến đá theo thứ tự vị trí) dùng chung `s.pick`, chỉ số trong mảng đích: `left`/`up` về đích trước còn dùng được, `right`/`down` sang đích sau (vòng tròn), `ok` tác động như chạm vào đích. Bắt đầu ở đích dùng được đầu tiên; đích vừa xong thì tự nhảy sang đích kế tiếp. Khung chọn chỉ vẽ khi người chơi đang dùng bàn phím.
 
 ### 1. `bridge`: vẽ cầu
 
@@ -425,18 +425,6 @@ Dùng lại `playGuess`, `invite`, `searchingGuess`, `needTwo`, `lobbyCount`, `l
 
 Ký hiệu trong bảng là khóa đầy đủ, ví dụ `cmd.bridge`. `mất mạng (kết nối)` ghi rõ vì "mạng" ở chế độ này còn là lượt sống.
 
-## 30 màn khó (chơi một mình)
-
-Nút "30 màn khó" ở trang đầu (chỉ khi chọn Thoát nạn) mở màn chọn màn. Bảng màn cố định ở `shared/levels.js`; chạy trong trình duyệt, không cần server, không đổi luật phòng.
-
-- Mỗi màn là một chuỗi 3-8 thử thách với `seed`, `limit` và `hard` định sẵn. Hỏng thì đi tiếp bước sau, không chơi lại; quá `spare` lần thì thua màn. Hết chuỗi là qua màn. Không dùng mạng, `turnAt` hay `limitAt`.
-- Càng lên cao: `hard` từ 1 đến 3, `limit` từ 5400 xuống 3000 ms, `spare` từ 2 xuống 0.
-- Màn n mở khi đã qua màn n-1. `localStorage['escape-levels']` lưu số màn cao nhất đã qua. Không ghi vào `escape-best`.
-- `begin(challenge, seed, limit, hard)`: không truyền `hard` thì như luật ở trên. Truyền `hard` 1-3 thì dùng bản khó của từng thử thách (phần `HARD` trong `shared/escape.js`): đích nhỏ hoặc nhiều hơn, một số thử thách đổi luật, và có câu cách chơi riêng `lvHow.*`.
-- Ô che (`umbrella`): được vẽ hay bấm sai hướng 1, 1, 0 lần ở `hard` 1, 2, 3, quá số đó là thua bước. Nét quét lệch quá 65 độ so với hướng thiên thạch cũng tính là sai.
-- Bồ câu (`pigeons`): bằng con trỏ chỉ cú chạm mới đuổi được chim, quẹt không tính; bàn phím vẫn dùng mũi tên và `ok`.
-- Khi chơi theo màn, phím mũi tên tự lặp do giữ phím bị bỏ qua.
-
 ## Chia việc
 
 Bắt đầu sau khi phần khung chat đang làm đã vào nhánh chính.
@@ -457,7 +445,7 @@ Bắt đầu sau khi phần khung chat đang làm đã vào nhánh chính.
 
 `test/escape.test.js`:
 
-- `limitAt` đúng bảng, gồm lượt 4, 5, 28, 29, 200. Mỗi túi đủ 8, mép túi không lặp, cùng `seed` cùng chuỗi, với 1000 `seed`.
+- `limitAt` đúng bảng, gồm lượt 4, 5, 28, 29, 200. Mỗi túi đủ 16, mép túi không lặp, cùng `seed` cùng chuỗi, với 1000 `seed`.
 - `settle`: điểm ở `ms` 0 và `limit`; mạng về 0 đặt `out`; lần thắng 10 và 20 thêm mạng, không quá 3; thua xóa chuỗi. `ranked`: trụ lâu hơn, hơn điểm, đồng hạng, tất cả bị loại cùng lượt.
 - Mỗi thử thách, với 200 `seed`, ở 6000 và 3000 ms: một lời giải viết sẵn bằng con trỏ thắng trong 80% giờ (riêng `bee` đúng `0.8L`), và một lời giải bằng phím thắng; không làm gì thì thua; mọi đích nằm trong khung và không chồng nhau; kết quả giống nhau khi `tick` cách 8 ms và 33 ms; `at >= minMs` khi thắng; `setup` là JSON thuần.
 - Trường hợp riêng: cầu vẽ từ phải sang; nét dở không cộng vào nét sau; khoanh hai vòng; khoanh cả bể thì dính; thả sai ổ; ong khi dời 70 và 71 đơn vị; chim đến nơi cùng lúc bị chạm thì dính.
