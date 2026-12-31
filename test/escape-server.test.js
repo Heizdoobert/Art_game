@@ -232,10 +232,10 @@ test('chơi lại thiếu người: ai không bỏ phiếu hoặc đã rời th�
 
 // --- Kết quả ---
 
-test('cả 8 thử thách: minMs sai một ms thì bỏ, ms khai nhỏ không được lợi, đúng mốc cuối vẫn nhận', () => {
+test('cả 16 thử thách: minMs sai một ms thì bỏ, ms khai nhỏ không được lợi, đúng mốc cuối vẫn nhận', () => {
   const w = playing(4);
   const seen = new Set();
-  for (let turn = 1; turn <= 8; turn++) {
+  for (let turn = 1; turn <= 16; turn++) {
     const [L, min] = [w.limit, w.min];
     seen.add(w.state.challenge);
     const points = (used) => 100 + Math.round((50 * (L - used)) / L);
@@ -257,7 +257,7 @@ test('cả 8 thử thách: minMs sai một ms thì bỏ, ms khai nhỏ không đ
     assert.deepEqual([w.phase, w.p(3).gained, w.p(3).lives], ['result', 100, 3]);
     w.advance(ESCAPE_RESULT_MS);
   }
-  assert.equal(seen.size, 8);
+  assert.equal(seen.size, 16);
   w.audit();
 });
 

@@ -1,6 +1,6 @@
 // Số khởi điểm, chỉnh sau khi chơi thử. Mọi thời lượng tính bằng ms.
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 export const MODES = ['puzzle', 'guess', 'escape']; // ghép tranh, vẽ & đoán, thoát nạn; client không gửi thì là puzzle
 export const LOCAL_GAMES = ['blocks', 'xo', 'caro']; // chơi ngay trên máy, không thuộc MODES

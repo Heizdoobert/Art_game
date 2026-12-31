@@ -1,5 +1,5 @@
-// Luật và phần logic của 8 thử thách ở chế độ Thoát nạn. Chạy cả trong Node lẫn trình duyệt.
-// Hợp đồng: docs/escape-mode.md. Phần vẽ ở web/scenes.js.
+// Luật và phần logic của 16 thử thách ở chế độ Thoát nạn. Chạy cả trong Node lẫn trình duyệt.
+// Hợp đồng: docs/escape-mode.md, docs/escape-levels.md. Phần vẽ ở web/scenes.js.
 import {
   ESCAPE_LIVES, ESCAPE_LIFE_STREAK, ESCAPE_TIME_MS, ESCAPE_MIN_TIME_MS, ESCAPE_STEP_TURNS,
 } from './config.js';
@@ -67,13 +67,15 @@ export function ranked(players) {
 const part = (limit, share) => Math.round(limit * share);
 const near = (e, x, y, d) => Math.hypot(e.x - x, e.y - y) <= d;
 
-// Điểm nhấn, hoặc đoạn vừa kéo, có đi qua trong vòng d quanh (x, y) không.
-function swept({ x, y, x0 = x, y0 = y }, cx, cy, d) {
+// Điểm trên đoạn (x0, y0)-(x, y) gần (cx, cy) nhất.
+function nearest({ x, y, x0 = x, y0 = y }, cx, cy) {
   const [dx, dy] = [x - x0, y - y0];
   const f = ((cx - x0) * dx + (cy - y0) * dy) / (dx * dx + dy * dy || 1);
   const k = Math.min(1, Math.max(0, f));
-  return near({ x: x0 + k * dx, y: y0 + k * dy }, cx, cy, d);
+  return { x: x0 + k * dx, y: y0 + k * dy };
 }
+// Điểm nhấn, hoặc đoạn vừa kéo, có đi qua trong vòng d quanh (cx, cy) không.
+const swept = (e, cx, cy, d) => near(nearest(e, cx, cy), cx, cy, d);
 
 // Quy tắc nonzero; path là [x, y, ...], tự khép.
 function inside(path, x, y) {
@@ -102,11 +104,21 @@ function choose(s, e, usable) {
   return e.key === 'ok' && usable[s.pick] ? s.pick : -1;
 }
 
+const pressed = (e) => e.k === 'down' || (e.k === 'key' && e.key === 'ok');
+const pointed = (e) => e.k === 'down' || e.k === 'move';
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
 const WIRE = [180, 500];
 const SOCKETS = [[820, 250], [820, 500], [820, 750]];
 const BREAD = [500, 760];
 const LANDING = 270; // chim đậu ở mép đĩa; xa hơn 2 x 130 để tay chà trên bánh không với tới
 const FLIGHT = 0.4;
+const AIR = 0.17; // một cú nhảy, theo phần của giờ
+const STEP_MS = 10; // plates cộng dồn theo nấc cố định, để 30 Hz và 120 Hz ra cùng kết quả
+
+// Dưa lăn từ mép phải tới chân nhân vật (x = 300), gối rơi từ trên xuống y = 700; đều báo trước 0,3 giờ.
+const melonAt = (hit, t, limit) => 300 + (800 * (hit - t)) / (0.3 * limit);
+const pillowAt = (at, t, limit) => 700 - (800 * (at - t)) / (0.3 * limit);
 
 export const CHALLENGES = {
   bridge: {
@@ -330,6 +342,188 @@ export const CHALLENGES = {
         if (i === picked || touched) b.gone = e.t;
       });
       if (s.birds.every((b) => b.gone !== null)) return true;
+    },
+  },
+
+  pump: {
+    minMs: () => 300,
+    setup(rand) {
+      const from = int(rand, 30, 66);
+      return { from: from / 100, to: (from + 24) / 100, needle: 0 };
+    },
+    on(s, e, limit) {
+      const u = (e.t / limit) * 3; // ba lượt quét: lên, xuống, lên
+      s.needle = u % 2 < 1 ? u % 1 : 1 - (u % 1);
+      if (pressed(e)) return s.needle >= s.from && s.needle <= s.to;
+    },
+  },
+
+  raft: {
+    minMs: () => 600,
+    setup: () => ({ need: 8, count: 0 }),
+    on(s, e) {
+      if (pressed(e) && ++s.count === s.need) return true;
+    },
+  },
+
+  jump: {
+    minMs: (limit) => part(limit, 0.8),
+    setup(rand, limit) {
+      const hits = [0.35, 0.6, 0.85].map((share) => part(limit, share + int(rand, -1, 1) / 100));
+      return { hits, up: null, height: 0, melons: hits.map((hit) => melonAt(hit, 0, limit)), passed: 0, at: null };
+    },
+    on(s, e, limit) {
+      const air = part(limit, AIR);
+      s.melons = s.hits.map((hit) => melonAt(hit, e.t, limit));
+      for (; s.hits[s.passed] <= e.t; s.passed++) {
+        const hit = s.hits[s.passed];
+        const flying = s.up !== null && hit < s.up + air;
+        if (flying && s.passed < 2) continue;
+        s.at = hit;
+        return flying;
+      }
+      if (s.up !== null && e.t >= s.up + air) s.up = null;
+      if (s.up === null && pressed(e)) s.up = e.t;
+      const u = s.up === null ? 0 : (e.t - s.up) / air;
+      s.height = 4 * u * (1 - u);
+    },
+  },
+
+  stones: {
+    minMs: () => 500,
+    setup(rand, limit) {
+      const cells = shuffle(rand, range(6)).slice(0, limit < 4000 ? 4 : 5);
+      return {
+        stones: cells.map((c) => ({
+          x: 200 + 300 * (c % 3) + int(rand, -40, 40),
+          y: (c < 3 ? 330 : 700) + int(rand, -40, 40),
+        })),
+        next: 0,
+        pick: 0,
+      };
+    },
+    on(s, e) {
+      // Mũi tên đi theo vị trí trong khung (trái sang phải, trên xuống dưới), không theo số.
+      const place = ({ x, y }) => (y > 515 ? 1000 : 0) + x;
+      const order = range(s.stones.length).sort((a, b) => place(s.stones[a]) - place(s.stones[b]));
+      const c = { pick: order.indexOf(s.pick) };
+      let i = order[choose(c, e, order.map((o) => o >= s.next))] ?? -1;
+      s.pick = order[c.pick];
+      if (e.k === 'down') i = s.stones.findIndex((o) => near(e, o.x, o.y, 110));
+      if (i < s.next) return; // chạm nước, hoặc phiến đã qua
+      if (i > s.next) return false;
+      if (++s.next === s.stones.length) return true;
+    },
+  },
+
+  plates: {
+    minMs: (limit) => part(limit, 0.8),
+    setup: (rand, limit) => ({
+      x: 500, hand: 500, off: 0,
+      amp: int(rand, 230, 280) * (rand() < 0.5 ? -1 : 1),
+      period: part(limit, int(rand, 90, 110) / 100),
+      now: 0,
+      at: null,
+    }),
+    on(s, e, limit) {
+      const [from, end] = [part(limit, 0.2), part(limit, 0.85)];
+      const xAt = (t) => 500 + s.amp * Math.sin((2 * Math.PI * t) / s.period);
+      // `hand` ở đây vẫn là chỗ đứng trước sự kiện này.
+      for (; s.now < Math.min(e.t, end); s.now += STEP_MS) {
+        if (s.now < from || Math.abs(xAt(s.now) - s.hand) <= 180) continue;
+        s.off = Math.min(1, s.off + STEP_MS / (0.12 * limit));
+        if (s.off > 0.999) {
+          s.x = xAt(s.now);
+          s.at = s.now;
+          return false;
+        }
+      }
+      s.x = xAt(Math.min(e.t, end));
+      if (e.t >= end) { s.at = end; return true; }
+      if (pointed(e)) s.hand = clamp(e.x, 0, 1000);
+      if (e.k === 'key' && (e.key === 'left' || e.key === 'right')) s.hand = clamp(s.hand + 140 * DIR[e.key], 0, 1000);
+    },
+  },
+
+  dodge: {
+    minMs: (limit) => part(limit, 0.8),
+    setup(rand, limit) {
+      let safe = 1; // đứng yên ở giữa thì dính ngay đợt đầu
+      return {
+        waves: [0.4, 0.62, 0.84].map((share) => {
+          safe = (safe + int(rand, 1, 2)) % 3;
+          const at = part(limit, share);
+          return { at, lanes: range(3).map((i) => i !== safe), y: pillowAt(at, 0, limit) };
+        }),
+        lane: 1,
+        passed: 0,
+        at: null,
+      };
+    },
+    on(s, e, limit) {
+      for (const w of s.waves) w.y = pillowAt(w.at, e.t, limit);
+      for (; s.waves[s.passed]?.at <= e.t; s.passed++) {
+        const { at, lanes } = s.waves[s.passed];
+        if (!lanes[s.lane] && s.passed < 2) continue;
+        s.at = at;
+        return !lanes[s.lane];
+      }
+      if (pointed(e)) s.lane = clamp(Math.round((e.x - 200) / 300), 0, 2);
+      if (e.k === 'key' && (e.key === 'left' || e.key === 'right')) s.lane = clamp(s.lane + DIR[e.key], 0, 2);
+    },
+  },
+
+  faucet: {
+    minMs: () => 500,
+    setup: (rand) => ({
+      x: int(rand, 400, 600), y: int(rand, 420, 580), dir: rand() < 0.5 ? -1 : 1, turn: 0, angle: 0,
+    }),
+    on(s, e) {
+      let by = 0; // độ, dương là thuận chiều kim đồng hồ
+      if (e.k === 'key') by = { left: -90, right: 90 }[e.key] ?? 0;
+      if (e.k === 'move' && !near(e, s.x, s.y, 60) && !near({ x: e.x0, y: e.y0 }, s.x, s.y, 60)) {
+        const a = Math.atan2(e.y - s.y, e.x - s.x) - Math.atan2(e.y0 - s.y, e.x0 - s.x);
+        by = (Math.atan2(Math.sin(a), Math.cos(a)) * 180) / Math.PI;
+      }
+      s.angle += by;
+      s.turn = clamp(s.turn + by * s.dir, 0, 540);
+      if (s.turn > 539.999) return true;
+    },
+  },
+
+  maze: {
+    minMs: () => 400,
+    setup(rand) {
+      const [a, b] = range(2).map(() => [200, 500, 800].map((v) => v + int(rand, -30, 30)));
+      if (rand() < 0.5) b.reverse();
+      // Một trục đi thẳng qua ba mốc, trục kia đi hai bước kề nhau, có thể quay lại: lối đi không tự cắt.
+      const [p, q, r] = [[0, 1, 2], [2, 1, 0], [0, 1, 0], [2, 1, 2], [1, 0, 1], [1, 2, 1]][int(rand, 0, 5)].map((i) => a[i]);
+      const line = [[p, b[0]], [q, b[0]], [q, b[1]], [r, b[1]], [r, b[2]]];
+      if (rand() < 0.5) line.forEach((o) => o.reverse());
+      return { line, step: 0, duck: [...line[0]], held: false };
+    },
+    on(s, e) {
+      const { line } = s;
+      if (e.k === 'key' && DIR[e.key]) {
+        const [from, to] = [line[s.step], line[s.step + 1]];
+        const axis = from[0] === to[0] ? 1 : 0;
+        const along = (e.key === 'left' || e.key === 'right') === (axis === 0);
+        if (along && Math.sign(to[axis] - from[axis]) === DIR[e.key]) s.duck = [...line[++s.step]];
+      }
+      if (e.k === 'down' || e.k === 'up') { s.held = false; s.duck = [...line[s.step]]; }
+      if (pointed(e)) {
+        const { x0 = e.x, y0 = e.y } = e;
+        const n = Math.ceil(Math.hypot(e.x - x0, e.y - y0) / 10) || 1;
+        for (let i = 1; i <= n && s.step < 4; i++) {
+          const p = { x: x0 + ((e.x - x0) * i) / n, y: y0 + ((e.y - y0) * i) / n };
+          const [from, to] = [line[s.step], line[s.step + 1]];
+          const on = nearest({ x0: from[0], y0: from[1], x: to[0], y: to[1] }, p.x, p.y);
+          s.held = near(p, ...from, 110) || (s.held && near(p, on.x, on.y, 85));
+          if (s.held && near(p, ...to, 85)) s.step++;
+          s.duck = s.held && s.step < 4 ? [on.x, on.y] : [...line[s.step]];
+        }
+      }
+      if (s.step === 4) return true;
     },
   },
 };
