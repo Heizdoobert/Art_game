@@ -662,6 +662,7 @@ for (const id of LOCAL_GAMES) $(`[data-local=${id}]`).onclick = () => (id === 'b
 function tick() {
   guess.tick();
   escape.tick();
+  relay.tick();
   if (screen === 'search' && search) {
     say($('#waited'), 'waitedFor', { s: Math.max(0, Math.floor((net.now() - search.since) / 1000)) });
     const { savedAt } = search;
