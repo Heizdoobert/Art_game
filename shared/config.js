@@ -83,6 +83,7 @@ export const FARM_MIN_PLAYERS = 2;
 export const FARM_LAYOUT = 4;           // 2×2 lưới, mỗi người 1 góc
 export const FARM_GRID_TILES = 100;     // 10×10 mỗi góc
 export const FARM_TILES_PER_ROW = 10;   // 10 ô trên mỗi hàng
+export const FARM_TILE_SIZE = 120;      // 1200px canvas / 10 tiles = 120px/tile
 
 // Thời gian
 export const FARM_DAY_MS = 70_000;      // 1 ngày = 70s (20+30+20)
@@ -97,23 +98,25 @@ export const FARM_HARVEST_MS = 20_000;  // 20s thu hoạch
 export const FARM_FESTIVAL_MS = 30_000; // 30s lễ hội cuối mùa
 
 // Cây trồng — 12 cây, 3 cây mỗi mùa
+// Tất cả = 7.0 pts/day base. In-season ×1.2 = 8.4, off-season ×0.8 = 5.6
+// Phân biệt qua chất lượng (tưới) không phải base score. Đông không còn "chết".
 export const FARM_CROPS = {
-  // Xuân
-  parsnip:       { days: 1, baseScore: 6,  season: 'spring' },
-  potato:        { days: 3, baseScore: 18, season: 'spring' },
-  cauliflower:   { days: 4, baseScore: 30, season: 'spring' },
-  // Hạ
-  tomato:        { days: 3, baseScore: 20, season: 'summer' },
-  corn:          { days: 4, baseScore: 30, season: 'summer' },
-  melon:         { days: 7, baseScore: 50, season: 'summer' },
-  // Thu
-  pumpkin:       { days: 7, baseScore: 60, season: 'fall' },
-  eggplant:      { days: 5, baseScore: 40, season: 'fall' },
-  yam:           { days: 4, baseScore: 35, season: 'fall' },
-  // Đông (4 cây mới)
-  winter_root:   { days: 7, baseScore: 40, season: 'winter' },
-  snow_yam:      { days: 7, baseScore: 50, season: 'winter' },
-  crocus:        { days: 7, baseScore: 30, season: 'winter' },
+  // Spring
+  parsnip:       { days: 1, baseScore: 7,  season: 'spring' },
+  potato:        { days: 3, baseScore: 21, season: 'spring' },
+  cauliflower:   { days: 4, baseScore: 28, season: 'spring' },
+  // Summer
+  tomato:        { days: 3, baseScore: 21, season: 'summer' },
+  corn:          { days: 4, baseScore: 28, season: 'summer' },
+  melon:         { days: 7, baseScore: 49, season: 'summer' },
+  // Fall
+  pumpkin:       { days: 7, baseScore: 49, season: 'fall' },
+  eggplant:      { days: 5, baseScore: 35, season: 'fall' },
+  yam:           { days: 4, baseScore: 28, season: 'fall' },
+  // Winter (all 7-day crops, same earning potential)
+  winter_root:   { days: 7, baseScore: 49, season: 'winter' },
+  snow_yam:      { days: 7, baseScore: 49, season: 'winter' },
+  crocus:        { days: 7, baseScore: 49, season: 'winter' },
 };
 
 // Hệ số chất lượng

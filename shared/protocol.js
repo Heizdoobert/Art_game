@@ -135,6 +135,23 @@ const escapePlayerFits = ({ gained, lives, out, status }) =>
   (status === 'safe' ? gained > 0 : !['hit', 'playing', 'out'].includes(status) || gained === 0);
 const outFits = (m) => m.players.every((p) => p.out === null || p.out <= m.turn);
 
+// Farm validators
+export const farmTile = (v) =>
+  v !== null && typeof v === 'object' && !Array.isArray(v) &&
+  (v.crop === null || Object.hasOwn(FARM_CROPS, v.crop)) &&
+  int(0, 5)(v.stage) && bool(v.watered) && int(0)(v.wateredTicks) && int(0)(v.totalGrowthTicks) &&
+  int(0)(v.plantedDay) && int(0)(v.readyAt);
+
+export const farmGrid = (v) =>
+  array(v) && v.length === FARM_MAX_PLAYERS * FARM_GRID_TILES && v.every(farmTile);
+
+export const farmPlayers = (v) =>
+  array(v) && v.length >= FARM_MIN_PLAYERS && v.length <= FARM_MAX_PLAYERS &&
+  v.every((p, i) => isShape(p, {
+    seat: (n) => n === i, score: int(0), cropsPlanted: int(0), cropsHarvested: int(0),
+    status: oneOf(FARM_STATUSES), name: opt(nameText),
+  }));
+
 const saidShape = {
   round: isRoundId, seat: guessSeat, result: oneOf(GUESS_RESULTS),
   text: opt(guessText), i: opt(int(0, REACTIONS - 1)), aside: opt((v) => v === true),

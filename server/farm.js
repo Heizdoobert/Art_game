@@ -5,6 +5,7 @@ import {
   FARM_SEASON_DAYS, FARM_YEAR_SEASONS, FARM_TICK_MS, FARM_MORNING_MS, FARM_GROWING_MS,
   FARM_HARVEST_MS, FARM_FESTIVAL_MS, FARM_CROPS, FARM_QUALITY, FARM_SEASON_SCORE_MULT,
   FARM_WATER_BOOST, FARM_WATER_COOLDOWN_MS, FARM_ACTION_COOLDOWN_MS,
+  FARM_SHORT_SEASON_DAYS,
 } from '../shared/config.js';
 import {
   createInitialGrid, growCrop, calculateQuality, calculateScore, plantCrop,
@@ -13,7 +14,7 @@ import {
 import { createParty } from './party.js';
 import { isRoundId } from '../shared/protocol.js';
 
-export function createFarm(deps, { players, code }) {
+export function createFarm(deps, { players, code, shortYear = false }) {
   const { now, setTimeout, clearTimeout, randomBytes, onError } = deps;
 
   // --- State ---
@@ -30,6 +31,8 @@ export function createFarm(deps, { players, code }) {
   let grid = [];
   let seats = [];
   let finished = false;
+  // Season length: 3 days for short year, 7 for normal
+  const seasonDays = shortYear ? FARM_SHORT_SEASON_DAYS : FARM_SEASON_DAYS;
 
   // --- Party setup using createParty pattern (like relay.js) ---
   const party = createParty(deps, { players, code }, {
@@ -144,6 +147,8 @@ export function createFarm(deps, { players, code }) {
 
   // --- Advance phase: morning→growing→harvest→festival→day transition ---
   function advancePhase() {
+    const prevPhase = currentPhase;
+
     if (currentPhase === 'morning') {
       currentPhase = 'growing';
       phaseStartsAt = now();
@@ -154,13 +159,13 @@ export function createFarm(deps, { players, code }) {
       phaseEndsAt = phaseStartsAt + FARM_HARVEST_MS;
     } else if (currentPhase === 'harvest') {
       // Check for festival (end of season)
-      if (currentDay >= FARM_SEASON_DAYS) {
+      if (currentDay >= seasonDays) {
         currentPhase = 'festival';
         phaseStartsAt = now();
         phaseEndsAt = phaseStartsAt + FARM_FESTIVAL_MS;
       } else {
         currentDay++;
-        if (currentDay > FARM_SEASON_DAYS) {
+        if (currentDay > seasonDays) {
           currentDay = 1;
           // Advance season
           const seasons = ['spring', 'summer', 'fall', 'winter'];
@@ -184,8 +189,10 @@ export function createFarm(deps, { players, code }) {
         }
       }
     } else if (currentPhase === 'festival') {
-      // Festival: advance to next day
-      if (currentDay >= FARM_SEASON_DAYS) {
+      // Festival ends: run Crop Fair, then advance to next season morning
+      runCropFair();
+
+      if (currentDay >= seasonDays) {
         currentDay = 1;
         const seasons = ['spring', 'summer', 'fall', 'winter'];
         const idx = seasons.indexOf(currentSeason);
@@ -210,6 +217,12 @@ export function createFarm(deps, { players, code }) {
         daysStartedAt = now();
         daysEndsAt = daysStartedAt + FARM_DAY_MS;
       }
+    }
+
+    // Auto-harvest at morning transition (harvest → morning)
+    // This runs when phase changes TO morning (from harvest or festival)
+    if (currentPhase === 'morning' && (prevPhase === 'harvest' || prevPhase === 'festival')) {
+      autoHarvestReadyCrops();
     }
 
     // Reset harvested tiles for new day
@@ -251,6 +264,120 @@ export function createFarm(deps, { players, code }) {
     if (currentPhase === 'growing' && !finished) {
       arm(tick, FARM_TICK_MS);
     }
+  }
+
+  // Auto-harvest all ready crops at normal quality when day transitions to morning
+  function autoHarvestReadyCrops() {
+    const changed = [];
+    const harvestResults = [];
+
+    for (let i = 0; i < grid.length; i++) {
+      const tile = grid[i];
+      if (tile.crop && tile.stage >= 5 && !tile.harvested) {
+        // Harvest at normal quality (no water bonus for auto-harvest)
+        const cropDef = FARM_CROPS[tile.crop];
+        if (!cropDef) continue;
+        const score = Math.round(cropDef.baseScore * FARM_QUALITY.normal * FARM_SEASON_SCORE_MULT[currentSeason]);
+        const seat = Math.floor(i / FARM_GRID_TILES);
+        const player = members.find((p) => p.seat === seat);
+        if (player) {
+          player.score = (player.score || 0) + score;
+          player.cropsHarvested = (player.cropsHarvested || 0) + 1;
+        }
+
+        harvestResults.push({
+          index: i,
+          crop: tile.crop,
+          quality: 'normal',
+          score,
+          auto: true,
+        });
+
+        tile.harvested = true;
+        tile.crop = null;
+        tile.stage = 0;
+        tile.watered = false;
+        tile.wateredTicks = 0;
+        tile.totalGrowthTicks = 0;
+        tile.plantedDay = 0;
+        tile.readyAt = 0;
+
+        changed.push({ index: i, ...tile, harvestResult: harvestResults[harvestResults.length - 1] });
+      }
+    }
+
+    if (changed.length > 0) {
+      broadcastDelta(changed, { players: true });
+    }
+  }
+
+  // Festival "Crop Fair" - judge best crops, award prizes
+  function runCropFair() {
+    const submissions = [];
+
+    // Each player submits their best ready crop (highest baseScore * qualityMult)
+    for (const player of members) {
+      if (player.left) continue;
+      const startIndex = player.seat * FARM_GRID_TILES;
+      const endIndex = startIndex + FARM_GRID_TILES;
+      let bestCrop = null;
+      let bestValue = -1;
+
+      for (let i = startIndex; i < endIndex; i++) {
+        const tile = grid[i];
+        if (tile.crop && tile.stage >= 5 && !tile.harvested) {
+          const cropDef = FARM_CROPS[tile.crop];
+          if (!cropDef) continue;
+          const quality = calculateQuality(tile);
+          const qualityMult = FARM_QUALITY[quality];
+          const value = cropDef.baseScore * qualityMult;
+          if (value > bestValue) {
+            bestValue = value;
+            bestCrop = { index: i, crop: tile.crop, quality, baseScore: cropDef.baseScore, qualityMult };
+          }
+        }
+      }
+
+      if (bestCrop) {
+        submissions.push({ player, ...bestCrop });
+      }
+    }
+
+    if (submissions.length === 0) return;
+
+    // Judge: score = qualityMult * baseScore * random(0.8, 1.2)
+    const judged = submissions.map((s) => {
+      const randomFactor = 0.8 + Math.random() * 0.4; // 0.8 to 1.2
+      const score = Math.round(s.qualityMult * s.baseScore * randomFactor);
+      return { ...s, judgedScore: score };
+    });
+
+    // Sort by judgedScore descending
+    judged.sort((a, b) => b.judgedScore - a.judgedScore);
+
+    // Award prizes
+    const prizes = [200, 100, 50, 25];
+    const results = judged.map((s, rank) => {
+      const prize = prizes[rank] || 0;
+      s.player.score = (s.player.score || 0) + prize;
+      return {
+        seat: s.player.seat,
+        name: s.player.name,
+        crop: s.crop,
+        quality: s.quality,
+        baseScore: s.baseScore,
+        judgedScore: s.judgedScore,
+        rank: rank + 1,
+        prize,
+      };
+    });
+
+    // Broadcast festival results
+    tellAll({
+      t: 'farm.festivalResults',
+      round: roundId,
+      results,
+    });
   }
 
   // --- Validation functions ---
@@ -376,10 +503,10 @@ export function createFarm(deps, { players, code }) {
       }
     }
 
-    p.cropsPlanted = (p.cropsPlanted || 0) - results.length;
     if (changed.length > 0) {
       broadcastDelta(changed);
     }
+    // cropsPlanted is a lifetime counter, do not decrement on harvest
     return undefined;
   }
 
@@ -485,7 +612,17 @@ export function createFarm(deps, { players, code }) {
     if (existing) return null;
     const newSeat = members.size;
     if (newSeat >= FARM_MAX_PLAYERS) return null;
-    return { id, seat: newSeat };
+    // Return player with game-specific state initialized; party.js will set online=true and call resend()
+    return {
+      id,
+      seat: newSeat,
+      score: 0,
+      cropsPlanted: 0,
+      cropsHarvested: 0,
+      lastActionAt: 0,
+      left: false,
+      voted: false,
+    };
   }
 
   // --- Open party ---

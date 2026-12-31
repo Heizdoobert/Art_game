@@ -7,7 +7,7 @@ import { createInitialGrid, calculateScore, getCropColor, getCropName, isReady, 
 const $ = (sel) => document.querySelector(sel);
 const make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
 
-const TILE_SIZE_MOBILE = 40;
+const TILE_SIZE_MOBILE = 44;
 const TILE_PADDING = 2; // 2px padding for 44px touch target
 const MINI_MAP_TILE_SIZE = 10;
 
@@ -167,7 +167,7 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
 
     // Draw mini-map overlay on mobile
     if (isMobileView && state && state.grid) {
-      drawMiniMap(canvas, tileSize, cols, rows);
+      drawMiniMap(canvas, actualTileSize, cols, rows);
     }
   }
 
@@ -177,8 +177,9 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
     const ctx = canvas.getContext('2d');
     const miniTileSize = MINI_MAP_TILE_SIZE;
 
-    // Mini-map in bottom-right corner
-    const mapSize = miniTileSize * 4 * 10; // 4 quadrants
+    // Each quadrant is 10x10 tiles = 100px
+    const quadrantSize = 10 * miniTileSize; // 100px
+    const mapSize = quadrantSize * 2; // 2x2 quadrants = 200px
     const startX = canvas.width - mapSize - 10;
     const startY = canvas.height - mapSize - 10;
 
@@ -188,9 +189,12 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
     ctx.lineWidth = 1;
 
+    // Distinct colors for each player seat
+    const playerColors = ['#a3be8c', '#bf616a', '#ebcb8b', '#88c0d0'];
+
     for (let player = 0; player < FARM_MAX_PLAYERS; player++) {
-      const offsetX = (player % 2) * 200;
-      const offsetY = Math.floor(player / 2) * 200;
+      const offsetX = (player % 2) * quadrantSize;
+      const offsetY = Math.floor(player / 2) * quadrantSize;
 
       for (let i = 0; i < FARM_GRID_TILES; i++) {
         const tile = state.grid[player * FARM_GRID_TILES + i];
@@ -216,10 +220,10 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
       // Border for each quadrant
       ctx.strokeStyle = player === state.seat ? '#a3be8c' : '#81a1c1';
       ctx.lineWidth = 2;
-      ctx.strokeRect(startX + offsetX, startY + offsetY, 200, 200);
+      ctx.strokeRect(startX + offsetX, startY + offsetY, quadrantSize, quadrantSize);
 
-      // Player indicator
-      ctx.fillStyle = '#a3be8c';
+      // Player indicator with distinct color per seat
+      ctx.fillStyle = playerColors[player];
       ctx.beginPath();
       ctx.arc(startX + offsetX + 10, startY + offsetY + 10, 5, 0, Math.PI * 2);
       ctx.fill();
@@ -344,6 +348,32 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
       announce(t('gridEnter'));
       e.preventDefault();
       return;
+    }
+
+    // w = water during growing phase
+    if (key === 'w' || key === 'W') {
+      if (isGrowing()) {
+        const tile = state.grid?.[focusTileIdx];
+        if (tile?.crop) {
+          net.send({ t: 'farm.water', round: state.round, tile: focusTileIdx });
+          announce('Watered');
+          e.preventDefault();
+          return;
+        }
+      }
+    }
+
+    // h = harvest during harvest phase
+    if (key === 'h' || key === 'H') {
+      if (isHarvesting()) {
+        const tile = state.grid?.[focusTileIdx];
+        if (tile && isReady(tile)) {
+          net.send({ t: 'farm.harvest', round: state.round, tile: focusTileIdx });
+          announce('Harvested');
+          e.preventDefault();
+          return;
+        }
+      }
     }
 
     if (key === 'Enter' || key === ' ') {
