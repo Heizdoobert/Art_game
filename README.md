@@ -29,13 +29,13 @@ Có ba chế độ, mỗi chế độ ghép người riêng.
 - Một chuỗi thử thách vài giây, mỗi thử thách một câu lệnh. Làm sai hoặc hết giờ thì gặp một tai nạn buồn cười vô hại và mất 1 trong 3 mạng; hết mạng thì bị loại.
 - 2–4 người lạ, hoặc phòng riêng 2–4 người: cả phòng chơi cùng một thử thách, cùng lúc. Trận hết khi còn tối đa 1 người chưa bị loại, hoặc sau 60 lượt. Ai trụ lâu hơn đứng trên, trụ bằng nhau thì hơn điểm đứng trên. Cả phòng chung khung chat và cảm xúc nhanh, phòng riêng đặt được biệt danh.
 - Chơi một mình thì chơi không dừng đến khi hết mạng, hoặc qua 50 màn khó dần, mỗi màn tối đa 3 sao, lưu trên máy. Cả hai chạy luôn trong trình duyệt, không cần server.
-- Có 16 thử thách; gặp đủ cả 16 rồi mới lặp lại (riêng 50 màn có thứ tự định sẵn).
+- Có 16 thử thách; gặp đủ cả 16 rồi mới lặp lại (riêng 50 màn có thứ tự định sẵn). Xem docs/escape-levels.md để biết chi tiết.
 - Cứ 4 lượt, giờ ngắn đi 10%: từ 6 giây xuống không dưới 3 giây. Thắng được 100–150 điểm, càng nhanh càng nhiều; thắng liền 10 lần được thêm 1 mạng, tối đa 3.
-- **30 màn khó** (nút trong chế độ Thoát nạn, chơi một mình): mỗi màn là một chuỗi thử thách bản khó, được hỏng tối đa 0–2 lần; qua màn này mới mở màn sau. Tiến độ lưu trên máy, không tính vào kỷ lục điểm.
+- **30 màn khó** (nút trong chế độ Thoát nạn, chơi một mình, chi tiết xem docs/escape-levels.md): mỗi màn là một chuỗi thử thách bản khó, được hỏng tối đa 0–2 lần; qua màn này mới mở màn sau. Tiến độ lưu trên máy, không tính vào kỷ lục điểm.
 
-**Trò chơi tại máy**
+**Trò chơi tại máy (offline)**
 
-Nút "Trò chơi khác" trên thanh đầu của trang chủ mở màn liệt kê ba trò. Cả ba chạy trong trình duyệt, không cần server, có cả trên GitHub Pages.
+Nút "Trò chơi khác" trên thanh đầu của trang chủ mở màn liệt kê ba trò. Cả ba chạy trong trình duyệt, không cần server, có cả trên bản GitHub Pages. Chi tiết: docs/local-games.md.
 
 - **Lát Sân** (Courtyard): sân 9x9, tay 3 mảng gạch, không xoay. Đầy hàng hoặc cột thì dọn; hết chỗ đặt thì hết ván. Điểm cao nhất lưu trên máy.
 - **XO**: 3x3, đủ 3 thì thắng.
@@ -46,6 +46,10 @@ Nút "Trò chơi khác" trên thanh đầu của trang chủ mở màn liệt k�
 
 - Giao diện và đề bài có tiếng Việt và tiếng Anh.
 - Có ba giao diện, chọn ngẫu nhiên mỗi lần tải trang. Thêm `?theme=a`, `?theme=b` hoặc `?theme=c` để ép một giao diện.
+
+## Cập nhật
+
+Bản mới nhất từ remote thêm các trò chơi (Block Blast / caro / tic-tac-toe / duel) — xem docs/local-games.md. Chúng chạy trong trình duyệt, không cần server.
 
 ## Chạy trên máy mình
 
