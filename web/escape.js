@@ -38,6 +38,10 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const mouse = matchMedia('(pointer: fine)');
 
+  // Cache các node dùng trong loop (~60fps), tránh querySelector mỗi khung hình.
+  const timerEl = root.querySelector('.timer-value');
+  const bar = $('#e-bar');
+
   let state = null; // `escape.state` mới nhất; chơi một mình thì tự tạo, `round` là null
   let run = null; // chơi một mình: { seed, turn, me, timer, waiting }, theo màn thì thêm { level, results }
   let play = null; // ván dở của lượt này, từ begin()
@@ -303,10 +307,9 @@ export function createEscape({ net, people, show, screen, notify, announce, clea
     const now = clock();
     if (state.phase === 'play' && !play.done) {
       const { limit } = play;
-      $('#e-bar').style.transform = `scaleX(${now < 0 ? Math.min(1, 1 + now / ESCAPE_READY_MS) : Math.max(0, 1 - now / limit)})`;
+      bar.style.transform = `scaleX(${now < 0 ? Math.min(1, 1 + now / ESCAPE_READY_MS) : Math.max(0, 1 - now / limit)})`;
       const s = String(Math.max(0, Math.ceil((limit - Math.max(0, now)) / 1000)));
-      const timer = root.querySelector('.timer-value');
-      if (timer.textContent !== s) timer.textContent = s;
+      if (timerEl.textContent !== s) timerEl.textContent = s;
     }
     if (!play || reading) return;
     const at = stopped ?? now;
