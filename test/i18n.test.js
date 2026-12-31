@@ -44,7 +44,9 @@ test('khóa dùng trong HTML và JS đều tồn tại', () => {
     used.push(...[...read(file).matchAll(/(?:\bt|notify|goHome|showMessage)\('([\w.]+)'/g)].map((m) => m[1]));
     used.push(...[...read(file).matchAll(/say\([^'\n]*'([a-zA-Z][\w.]*)'(?=[,)])/g)].map((m) => m[1]));
   }
-  for (const key of used.filter((k) => k !== 'i18nLabel')) assert.ok(STR.vi[key], key);
+  // Filter out dynamic 'crop.' prefix used in t('crop.' + var) patterns
+  const keys = used.filter((k) => k !== 'i18nLabel' && k !== 'crop.');
+  for (const key of keys) assert.ok(STR.vi[key], key);
 });
 
 test('HTML không có script hay style inline (CSP)', () => {

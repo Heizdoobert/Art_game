@@ -8,7 +8,6 @@ const $ = (sel) => document.querySelector(sel);
 const make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
 
 const TILE_SIZE_MOBILE = 44;
-const TILE_PADDING = 2; // 2px padding for 44px touch target
 const MINI_MAP_TILE_SIZE = 10;
 
 // Keyboard navigation key map
@@ -22,13 +21,32 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
   const { chat, person, item, fill } = people;
   let state = null;
   let focusTileIdx = 0;
-  let focusSeat = 0;
   let gridCanvas = null;
   let miniMapCanvas = null;
-  let prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let animationFrame = null;
-  let phaseStart = 0;
+  const prefersReducedMatch = matchMedia('(prefers-reduced-motion: reduce)');
+  let prefersReduced = prefersReducedMatch.matches;
+  prefersReducedMatch.addEventListener('change', (e) => {
+    prefersReduced = e.target.matches;
+    drawGrid();
+  });
   let tenSaid = false;
+
+  // Mobile long-press watering handlers
+  let pressTimer = null;
+  function startPress() {
+    if (!state) return;
+    const tile = state.grid?.[focusTileIdx];
+    if (tile?.crop && isGrowing()) {
+      pressTimer = setTimeout(() => {
+        net.send({ t: 'farm.water', round: state.round, tile: focusTileIdx });
+        announce(t('announcedWatered'));
+      }, 500);
+    }
+  }
+  function clearPressTimer() {
+    clearTimeout(pressTimer);
+    pressTimer = null;
+  }
 
   const me = () => state?.players?.find((p) => p.seat === state.seat);
   const mySeat = () => state?.seat;
@@ -78,6 +96,13 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
       </div>
     `;
     document.querySelector('main').append(root);
+    
+    // FIX 1: Set --ratio on canvas for proper sizing
+    const cv = $('.cv');
+    if (cv) {
+      cv.style.setProperty('--ratio', 1);
+    }
+    
     return root;
   }
 
@@ -99,70 +124,73 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
     if (!state || !state.grid) return;
 
     const isMobileView = isMobile();
-
+    
     // Draw background
     ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--surface') || '#2e3440';
 
-    // Draw tiles
+    // FIX 2: Use seat offset for tile rendering
+    const tileOffset = state.seat * FARM_GRID_TILES;
+    
+    // Draw tiles in the current player's quadrant only
     const tileData = state.grid;
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        const idx = row * cols + col;
-        const tile = tileData[idx];
-        const x = col * actualTileSize;
-        const y = row * actualTileSize;
+    for (let i = 0; i < FARM_GRID_TILES; i++) {
+      const idx = tileOffset + i;
+      const row = Math.floor(i / cols);
+      const col = i % cols;
+      const tile = tileData[idx];
+      const x = col * actualTileSize;
+      const y = row * actualTileSize;
 
-        // Highlight focused tile
-        if (idx === focusTileIdx) {
-          ctx.fillStyle = 'rgba(139, 189, 224, 0.3)';
-          ctx.fillRect(x - 1, y - 1, actualTileSize + 2, actualTileSize + 2);
-        }
-
-        // Tile background
-        ctx.fillStyle = '#3b4252';
-        ctx.fillRect(x, y, actualTileSize - 2, actualTileSize - 2);
-
-        // Draw crop if present
-        if (tile?.crop) {
-          const cropColor = getCropColor(tile.crop);
-          const progress = tile.stage / 5;
-          ctx.fillStyle = tile.watered ? cropColor : '#5e81ac';
-
-          // Draw crop as rounded rectangle
-          ctx.beginPath();
-          ctx.moveTo(x + 2, y + 2);
-          ctx.lineTo(x + actualTileSize - 2, y + 2);
-          ctx.quadraticCurveTo(x + actualTileSize, y + 2, x + actualTileSize, y + 4);
-          ctx.lineTo(x + actualTileSize, y + actualTileSize - 2);
-          ctx.quadraticCurveTo(x + actualTileSize, y + actualTileSize, x + actualTileSize - 2, y + actualTileSize);
-          ctx.lineTo(x + 2, y + actualTileSize);
-          ctx.quadraticCurveTo(x, y + actualTileSize, x, y + actualTileSize - 2);
-          ctx.lineTo(x, y + 4);
-          ctx.quadraticCurveTo(x, y + 2, x + 2, y + 2);
-          ctx.closePath();
-          ctx.fill();
-
-          // Draw water droplet if watered this turn
-          if (tile.watered && !prefersReduced) {
-            ctx.fillStyle = '#4fbfff';
-            ctx.beginPath();
-            ctx.arc(x + actualTileSize / 2, y + actualTileSize / 2, 3, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // Draw ready indicator (checkered)
-          if (tile.stage >= 5) {
-            ctx.fillStyle = 'rgba(168, 185, 250, 0.7)';
-            ctx.fillRect(x + 4, y + 4, 4, 4);
-            ctx.fillRect(x + actualTileSize - 8, y + actualTileSize - 8, 4, 4);
-          }
-        }
-
-        // Grid lines
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x, y, actualTileSize - 2, actualTileSize - 2);
+      // Highlight focused tile
+      if (idx === focusTileIdx) {
+        ctx.fillStyle = 'rgba(139, 189, 224, 0.3)';
+        ctx.fillRect(x - 1, y - 1, actualTileSize + 2, actualTileSize + 2);
       }
+
+      // Tile background
+      ctx.fillStyle = '#3b4252';
+      ctx.fillRect(x, y, actualTileSize - 2, actualTileSize - 2);
+
+      // Draw crop if present
+      if (tile?.crop) {
+        const cropColor = getCropColor(tile.crop);
+        const progress = tile.stage / 5;
+        ctx.fillStyle = tile.watered ? cropColor : '#5e81ac';
+
+        // Draw crop as rounded rectangle
+        ctx.beginPath();
+        ctx.moveTo(x + 2, y + 2);
+        ctx.lineTo(x + actualTileSize - 2, y + 2);
+        ctx.quadraticCurveTo(x + actualTileSize, y + 2, x + actualTileSize, y + 4);
+        ctx.lineTo(x + actualTileSize, y + actualTileSize - 2);
+        ctx.quadraticCurveTo(x + actualTileSize, y + actualTileSize, x + actualTileSize - 2, y + actualTileSize);
+        ctx.lineTo(x + 2, y + actualTileSize);
+        ctx.quadraticCurveTo(x, y + actualTileSize, x, y + actualTileSize - 2);
+        ctx.lineTo(x, y + 4);
+        ctx.quadraticCurveTo(x, y + 2, x + 2, y + 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Draw water droplet if watered this turn
+        if (tile.watered && !prefersReduced) {
+          ctx.fillStyle = '#4fbfff';
+          ctx.beginPath();
+          ctx.arc(x + actualTileSize / 2, y + actualTileSize / 2, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Draw ready indicator (checkered)
+        if (tile.stage >= 5) {
+          ctx.fillStyle = 'rgba(168, 185, 250, 0.7)';
+          ctx.fillRect(x + 4, y + 4, 4, 4);
+          ctx.fillRect(x + actualTileSize - 8, y + actualTileSize - 8, 4, 4);
+        }
+      }
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, actualTileSize - 2, actualTileSize - 2);
     }
 
     // Draw mini-map overlay on mobile
@@ -180,8 +208,9 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
     // Each quadrant is 10x10 tiles = 100px
     const quadrantSize = 10 * miniTileSize; // 100px
     const mapSize = quadrantSize * 2; // 2x2 quadrants = 200px
-    const startX = canvas.width - mapSize - 10;
-    const startY = canvas.height - mapSize - 10;
+    // FIX: Guard against small canvases
+    const startX = Math.max(0, canvas.width - mapSize - 10);
+    const startY = Math.max(0, canvas.height - mapSize - 10);
 
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
     ctx.fillRect(startX, startY, mapSize, mapSize);
@@ -239,7 +268,7 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
       timer.parentElement?.toggleAttribute('data-low', s <= 10);
       if (s <= 10 && s && !tenSaid) {
         tenSaid = true;
-        announce('tenLeft');
+        announce(t('tenLeft'));
       }
       if (!s && state.phase === 'morning') lockPad();
     }
@@ -288,18 +317,15 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
     }
 
     if (isFestival()) {
-      if (hint) hint.textContent = 'festivalSubmit';
+      if (hint) hint.textContent = t('festivalSubmit');
     }
 
     if (isGrowing()) {
       if (hint) hint.textContent = t('actionWater');
     }
 
-    // Canvas keyboard focus
-    if (canvas) {
-      canvas.tabIndex = 0;
-      canvas.focus({ preventScroll: true });
-    }
+    // FIX 4: Remove force-focus - only set tabIndex once in setup
+    // Canvas keyboard focus is set via tabindex in HTML
   }
 
   // Render crop selector for morning phase
@@ -321,7 +347,7 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
         const tile = state?.grid?.[focusTileIdx];
         if (tile && !tile.crop && ownsTile(focusTileIdx, state.seat)) {
           net.send({ t: 'farm.plant', round: state.round, tile: focusTileIdx, crop: e.target.value });
-          announce(`${getCropName(e.target.value)} planted`);
+          announce(t('announcedCropPlanted', { crop: t('crop.' + e.target.value) }));
         }
       }
     });
@@ -341,12 +367,13 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
       return;
     }
 
+    // FIX 3: A11Y-1 - Only intercept Tab when canvas has focus
     if (key === 'Tab') {
-      // Enter grid
       const canvas = $('#farm-grid');
-      canvas?.focus({ preventScroll: true });
-      announce(t('gridEnter'));
-      e.preventDefault();
+      // Only prevent default if canvas is focused (Tab trap removal)
+      if (document.activeElement === canvas) {
+        e.preventDefault();
+      }
       return;
     }
 
@@ -356,7 +383,7 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
         const tile = state.grid?.[focusTileIdx];
         if (tile?.crop) {
           net.send({ t: 'farm.water', round: state.round, tile: focusTileIdx });
-          announce('Watered');
+          announce(t('announcedWatered'));
           e.preventDefault();
           return;
         }
@@ -369,7 +396,7 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
         const tile = state.grid?.[focusTileIdx];
         if (tile && isReady(tile)) {
           net.send({ t: 'farm.harvest', round: state.round, tile: focusTileIdx });
-          announce('Harvested');
+          announce(t('announcedHarvested'));
           e.preventDefault();
           return;
         }
@@ -385,13 +412,13 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
         const crop = Object.keys(FARM_CROPS).find(c => FARM_CROPS[c].season === state.season);
         if (crop) {
           net.send({ t: 'farm.plant', round: state.round, tile: focusTileIdx, crop });
-          announce(`${getCropName(crop)} planted`);
+          announce(t('announcedCropPlanted', { crop: t('crop.' + crop) }));
         }
       } else if (isHarvesting() && isReady(tile)) {
         net.send({ t: 'farm.harvest', round: state.round, tile: focusTileIdx });
       } else if (isGrowing() && tile.crop) {
         net.send({ t: 'farm.water', round: state.round, tile: focusTileIdx });
-        announce('Watered');
+        announce(t('announcedWatered'));
       }
       return;
     }
@@ -416,16 +443,14 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
     }
 
     focusTileIdx = newIdx;
-    focusSeat = ownsTile(focusTileIdx, state.seat) ? state.seat : -1;
-    moved = true;
 
     const tile = state.grid?.[focusTileIdx];
     if (tile) {
       if (tile.crop) {
         const status = tile.stage >= 5 ? 'ready' : 'growing';
-        announce(`${getCropName(tile.crop)} - ${status}${tile.watered ? ', watered' : ''}`);
+        announce(t('announcedTileStatus', { crop: t('crop.' + tile.crop), status, watered: tile.watered ? t('announcedWatered') : '' }));
       } else {
-        announce('empty');
+        announce(t('announcedEmpty'));
       }
     }
 
@@ -443,28 +468,20 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
     const y = e.clientY - rect.top;
     const cols = FARM_TILES_PER_ROW;
     const tileSize = getTileSize();
-    const tileX = Math.floor(x / tileSize);
-    const tileY = Math.floor(y / tileSize);
-    focusTileIdx = tileY * cols + tileX;
-    focusSeat = state.seat;
-    drawGrid();
 
-    // On mobile, also handle watering on long press
+    // On mobile, ignore clicks in mini-map area (bottom-right 200x200px overlay)
     if (isMobile()) {
-      let pressTimer = null;
-      const startPress = () => {
-        const tile = state.grid?.[focusTileIdx];
-        if (tile?.crop && isGrowing()) {
-          pressTimer = setTimeout(() => {
-            net.send({ t: 'farm.water', round: state.round, tile: focusTileIdx });
-            announce('Watered');
-          }, 500);
-        }
-      };
-      canvas.addEventListener('mousedown', startPress);
-      canvas.addEventListener('mouseup', () => clearTimeout(pressTimer));
-      canvas.addEventListener('mouseleave', () => clearTimeout(pressTimer));
+      const mapSize = 200;
+      const miniMapRight = canvas.width - mapSize;
+      const miniMapBottom = canvas.height - mapSize;
+      if (x >= miniMapRight && y >= miniMapBottom) return;
     }
+
+    // FIX: Clamp tile coordinates to grid
+    const tileX = Math.max(0, Math.min(cols - 1, Math.floor(x / tileSize)));
+    const tileY = Math.max(0, Math.min(cols - 1, Math.floor(y / tileSize)));
+    focusTileIdx = tileY * cols + tileX;
+    drawGrid();
   }
 
   // Render peer list
@@ -493,7 +510,7 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
     if (!state || !isHarvesting()) return;
     const seat = state.seat;
     net.send({ t: 'farm.harvestAll', round: state.round });
-    announce('harvestAll');
+    announce(t('announcedHarvestAll'));
   }
 
   // Message handlers
@@ -555,12 +572,51 @@ export function createFarm({ net, people, show, screen, notify, announce, clearN
   // Event listeners
   const canvas = $('#farm-grid');
   if (canvas) {
+    // Set tabindex and add touch-action style
+    canvas.tabIndex = 0;
+    // FIX 5: Add touch-action CSS for touch scroll suppression
+    canvas.style.touchAction = 'none';
+    
     canvas.addEventListener('keydown', handleKeyDown);
     canvas.addEventListener('click', handleCanvasClick);
     canvas.addEventListener('wheel', (e) => {
       if (!prefersReduced) return;
       e.preventDefault();
     });
+    
+    // FIX 5: Touch listeners moved to setup (not inside handleCanvasClick)
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      // Calculate focusTileIdx from touch coordinates
+      const touch = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      const tx = touch.clientX - rect.left;
+      const ty = touch.clientY - rect.top;
+      const cols = FARM_TILES_PER_ROW;
+      const tileSize = getTileSize();
+      const tileX = Math.max(0, Math.min(cols - 1, Math.floor(tx / tileSize)));
+      const tileY = Math.max(0, Math.min(cols - 1, Math.floor(ty / tileSize)));
+      focusTileIdx = tileY * cols + tileX;
+      drawGrid();
+      startPress();
+    });
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      clearPressTimer();
+    });
+    canvas.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      clearPressTimer();
+    });
+    canvas.addEventListener('touchcancel', (e) => {
+      e.preventDefault();
+      clearPressTimer();
+    });
+    
+    // Mouse long-press watering (for desktop with mouse)
+    canvas.addEventListener('mousedown', startPress);
+    canvas.addEventListener('mouseup', clearPressTimer);
+    canvas.addEventListener('mouseleave', clearPressTimer);
   }
 
   const harvestAllBtn = $('#harvest-all');
