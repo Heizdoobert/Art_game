@@ -1,4 +1,4 @@
-// Hình vẽ của chế độ Thoát nạn: 6 nhân vật và 8 cảnh. Hợp đồng: docs/escape-mode.md, mục "Vẽ".
+// Hình vẽ của chế độ Thoát nạn: 6 nhân vật và 16 cảnh. Hợp đồng: docs/escape-mode.md, mục "Vẽ", và docs/escape-levels.md.
 // Mọi hình chỉ phụ thuộc tham số truyền vào: không đồng hồ, không ngẫu nhiên, không trạng thái.
 import { COLORS } from '../shared/palette.js';
 
@@ -461,6 +461,84 @@ function loaf(ctx, x, y, k = 1, rot = 0) {
 
 const sun = (ctx, x, y) => ink(ctx, oval(x, y, 62), YELLOW, 0);
 
+// Gạch chéo bên trong một hình, để vùng cần nhìn không chỉ khác nhau ở màu.
+function hatch(ctx, shape, [x0, y0, x1, y1], color = INK, w = 7, gap = 36) {
+  const h = y1 - y0;
+  let d = '';
+  for (let x = x0 - h; x < x1; x += gap) d += `M${x} ${y1}L${x + h} ${y0}`;
+  ctx.save();
+  ctx.clip(path(shape));
+  line(ctx, d, color, w);
+  ctx.restore();
+}
+
+// Găng tay chỉ xuống, đầu ngón ở (0, 0).
+const glove = (ctx, x, y, k = 1, rot = 0) => place(ctx, [x, y, k, k, rot], () => {
+  ink(ctx, 'M-15 -14Q-14 2 0 2Q14 2 15 -14V-62Q58 -58 58 -92V-138H-40V-112Q-62 -88 -44 -70Q-30 -64 -15 -78Z', PAPER, 9);
+  line(ctx, 'M15 -62V-84M36 -62V-84', INK, 6);
+  ink(ctx, box(-48, -166, 114, 34, 10), RED, 9);
+});
+
+// Chữ số vẽ bằng nét, cao 60, tâm ở (0, 0): khỏi phụ thuộc phông của máy.
+const DIGITS = [
+  'M-13 -18L4 -30V30M-14 30H21',
+  'M-18 -14Q-16 -32 2 -31Q20 -29 17 -10Q14 4 -18 30H20',
+  'M-17 -29H16L-3 -6Q19 -5 18 13Q14 32 -4 31Q-16 30 -20 20',
+  'M9 31V-30L-21 13H23',
+  'M16 -30H-12L-15 -4Q-2 -12 10 -6Q22 2 17 17Q10 33 -6 31Q-16 29 -20 22',
+];
+
+// Bóng bay, nút buộc ở (0, 0).
+const balloon = (ctx, x, y, k, rot = 0) => place(ctx, [x, y, k, k, rot], () => {
+  ink(ctx, 'M-16 6L0 -16L16 6Z', PINK, 9);
+  const skin = 'M0 -14C-70 -50 -112 -110 -108 -166C-104 -232 -56 -266 0 -266C56 -266 104 -232 108 -166C112 -110 70 -50 0 -14Z';
+  ink(ctx, skin, PINK, 0);
+  ink(ctx, 'M0 -14C-34 -60 -46 -110 -44 -160Q-40 -240 0 -266Q40 -240 44 -160C46 -110 34 -60 0 -14Z', YELLOW, 0);
+  line(ctx, 'M-74 -176Q-70 -212 -46 -228', PAPER, 13);
+  ink(ctx, skin, null, 10);
+});
+
+const STRIPE = '#2C6B54';
+const melon = (ctx, x, y, r, rot) => place(ctx, [x, y, r / 62, r / 62, rot], () => {
+  ink(ctx, oval(0, 0, 62), '#6CC06A', 0);
+  line(ctx, 'M-34 -46Q-52 0 -34 46M0 -56Q-12 0 0 56M34 -46Q52 0 34 46', STRIPE, 13);
+  ink(ctx, oval(0, 0, 62), null, 11);
+  line(ctx, 'M-22 -8h12M12 -8h12', INK, 8);
+});
+
+const melonSlice = (ctx, x, y, k, rot = 0) => place(ctx, [x, y, k, k, rot], () => {
+  ink(ctx, 'M-62 -10A62 62 0 0 0 62 -10Z', '#6CC06A', 9);
+  ink(ctx, 'M-46 -10A46 46 0 0 0 46 -10Z', '#E8503A', 5);
+  for (const [sx, sy] of [[-22, 6], [0, 18], [22, 6]]) ink(ctx, oval(sx, sy, 4, 6), INK, 0);
+});
+
+const frog = (ctx, x, y, k = 1) => place(ctx, [x, y, k], () => {
+  ink(ctx, 'M-44 4Q-66 -20 -34 -26M44 4Q66 -20 34 -26', GREEN, 9);
+  ink(ctx, 'M-46 4Q-52 -46 0 -48Q52 -46 46 4Q0 16 -46 4Z', GREEN, 9);
+  for (const d of [-22, 22]) eye(ctx, d, -48, 15, 'calm', [0, 0.1], null, 7);
+  line(ctx, 'M-22 -20Q0 -6 22 -20', INK, 6);
+});
+
+const PLATES = [PAPER, BLUE, YELLOW, PAPER, RED, GREEN];
+const plate = (ctx, x, y, i, rot = 0, k = 1) => place(ctx, [x, y, k, k, rot], () => {
+  ink(ctx, 'M-104 -14H104Q92 12 46 14H-46Q-92 12 -104 -14Z', PLATES[i], 9);
+  line(ctx, 'M-72 -1H72', i % 3 ? PAPER : BLUE, 5);
+});
+
+// Vịt nhìn sang phải, chân ở (0, 0). step: pha bước, null khi đang bơi.
+const duckling = (ctx, x, y, dir, k = 1, step = 0) => place(ctx, [x, y, dir * k, k], () => {
+  if (step !== null) for (const d of [-1, 1]) {
+    const f = 10 * Math.sin(step + d * 1.57);
+    cord(ctx, `M${d * 14} -22L${d * 14 + f} -4H${d * 14 + f + 14}`, ORANGE, 7, 5);
+  }
+  ink(ctx, 'M-62 -70Q-40 -58 -20 -62H18Q52 -62 48 -34Q42 -12 0 -12Q-52 -12 -62 -70Z', PAPER, 9);
+  ink(ctx, oval(28, -88, 32), PAPER, 9);
+  ink(ctx, 'M54 -98Q88 -92 88 -80Q74 -70 52 -76Z', ORANGE, 7);
+  ink(ctx, oval(34, -96, 6, 8), INK, 0);
+  ink(ctx, 'M2 -66Q28 -48 56 -62L52 -48Q28 -38 4 -52Z', BLUE, 7);
+  line(ctx, 'M-32 -44Q-14 -22 10 -36', INK, 7);
+});
+
 // `now`: lúc trong trò, dừng ở mốc có kết quả (`t` chạy tiếp, `after = t - mốc`).
 // `a`: ms của hoạt cảnh kết quả, 0-1200. `beat`: giây cho chuyển động trang trí, 0 khi giảm chuyển động.
 const scene = (draw) => (ctx, s, v) => {
@@ -728,7 +806,7 @@ const drawn = {
     puff(ctx, 800 + 6 * v.beat, 150, 1.3);
     puff(ctx, 330 + 4 * v.beat, 90, 0.8);
     const sea = mix(590, 868, apart);
-    ink(ctx, `M-20 ${sea}q42 -26 85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0V1020H-20Z`, WATER, 9);
+    ink(ctx, `M-20 ${sea}q42 -26 85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0V1020H-20Z`, WATER, 9);
     ink(ctx, 'M-20 938Q240 914 520 934T1020 924V1020H-20Z', CREAM, 10);
     ink(ctx, 'M850 952l14 -26l14 26l28 4l-20 20l4 28l-26 -14l-26 14l4 -28l-20 -20Z', RED, 7);
 
@@ -738,7 +816,7 @@ const drawn = {
       ctx.save();
       ctx.clip(new Path2D(HULL));
       for (const y of [530, 640, 750]) line(ctx, `M0 ${y}H1000`, '#CF9A62', 8);
-      ink(ctx, `M-20 ${level}q42 -22 85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0V900H-20Z`, WATER, 8);
+      ink(ctx, `M-20 ${level}q42 -22 85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0V900H-20Z`, WATER, 8);
       ctx.restore();
       line(ctx, HULL, INK, 40);
       line(ctx, HULL, '#A8622F', 22);
@@ -803,7 +881,7 @@ const drawn = {
         ink(ctx, oval(500 + x * (120 + d * 60 + 150 * p), 860 - (240 - d * 50) * arc(p), 22 - d * 4), FOAM, 8);
       }
       hero(ctx, v, [500, y, k], a < 940 ? 'worried' : 'oops', { sit: f === 1, look: [0, a < 940 ? -0.8 : 0], arms: f === 1 ? [[50, 24], [50, 24]] : [[30, -50], [30, -50]] });
-      ink(ctx, `M-20 ${sea + 34}q42 -22 85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0V1020H-20Z`, WATER, 8);
+      ink(ctx, `M-20 ${sea + 34}q42 -22 85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0V1020H-20Z`, WATER, 8);
       ink(ctx, 'M-20 972Q240 950 520 968T1020 960V1040H-20Z', CREAM, 10);
       const g = seg(a, 620, 960);
       if (g) goldfish(ctx, mix(1040, 506, g), mix(700, 925 + 26 * k - 200 * k - 16, g) - 260 * arc(g), 1.35, mix(4, 0, g));
@@ -1178,6 +1256,626 @@ const drawn = {
       if (v.keys && !v.done && s.pick === i && b.gone === null) chosen(ctx, x, y - 10, 135);
     });
     if (v.fail) loaf(ctx, bread[0], bread[1] + 30, 1);
+  },
+
+  pump(ctx, s, v) {
+    const { a } = v;
+    const [cx, cy, r0, r1] = [500, 500, 215, 365];
+    const at = (f) => Math.PI * (1 + f);
+    const wedge = (f0, f1) => {
+      const p = new Path2D();
+      p.arc(cx, cy, r1, at(f0), at(f1));
+      p.arc(cx, cy, r0, at(f1), at(f0), true);
+      p.closePath();
+      return p;
+    };
+    const spoke = (f, from, to) => {
+      const [c, d] = [Math.cos(at(f)), Math.sin(at(f))];
+      return `M${cx + from * c} ${cy + from * d}L${cx + to * c} ${cy + to * d}`;
+    };
+    ground(ctx, SKY);
+    puff(ctx, 90 + 6 * v.beat, 90, 1);
+    puff(ctx, 930 + 5 * v.beat, 120, 1.1);
+    ink(ctx, 'M-20 800Q260 760 520 796T1020 780V1020H-20Z', GRASS, 10);
+
+    // Mặt đồng hồ: vùng cần dừng vừa tô, vừa gạch chéo, vừa có mũi tên chỉ vào.
+    ink(ctx, box(cx - 70, cy, 140, 330, 20), SLATE, 11);
+    ink(ctx, wedge(0, 1), PAPER, 0);
+    const zone = wedge(s.from, s.to);
+    ink(ctx, zone, '#5CCB8F', 0);
+    hatch(ctx, zone, [130, 130, 870, 500], INK, 7, 34);
+    for (let i = 1; i < 10; i++) line(ctx, spoke(i / 10, r1 - 34, r1), INK, 6);
+    ink(ctx, zone, null, 12);
+    ink(ctx, wedge(0, 1), null, 14);
+    const mid = (s.from + s.to) / 2;
+    const nudge = v.still || v.done ? 0 : 8 * Math.sin(v.beat * 7);
+    place(ctx, [cx + (418 + nudge) * Math.cos(at(mid)), cy + (418 + nudge) * Math.sin(at(mid)), 1, 1, at(mid) + Math.PI / 2], () =>
+      ink(ctx, 'M-34 -26L0 34L34 -26Q0 -12 -34 -26Z', YELLOW, 10));
+    cord(ctx, spoke(s.needle, 0, 318), RED, 16, 8);
+    ink(ctx, oval(cx, cy, 46), METAL, 12);
+    ink(ctx, oval(cx, cy, 13), INK, 0);
+
+    const h = CAST[v.hero];
+    const size = 0.6 + 0.42 * s.needle;
+    const press = v.still || v.done ? 0.3 : 0.5 + 0.5 * Math.sin(v.beat * 9);
+    const handle = 716 + 46 * press;
+    const fly = v.fail && a > 120;
+    if (!v.done || (v.fail && !fly)) cord(ctx, 'M370 884C470 960 560 850 640 912S770 940 790 884', ORANGE, 12, 7);
+    else cord(ctx, 'M370 884C450 960 520 880 590 930q30 20 60 0', ORANGE, 12, 7);
+    cord(ctx, `M370 ${handle}V800`, METAL, 12, 7);
+    ink(ctx, box(338, 786, 64, 112, 12), RED, 10);
+    ink(ctx, box(306, 890, 128, 22, 8), SLATE, 9);
+    cord(ctx, `M326 ${handle}H414`, WOOD, 14, 7);
+
+    if (v.win) {
+      const f = soft(seg(a, 0, 450));
+      const [hx, hy] = [600, 925];
+      const [nx, ny] = [mix(200, hx, f), hy - 40 * arc(f)];
+      const hand = [nx + 1.2 * (h.arm[0] + 32), ny + 1.2 * (h.arm[1] - 48)];
+      const [bx, by] = [mix(790, 800, f), mix(890, 690, f)];
+      cheer(ctx, bx, by - 170, 190, seg(a, 450, 700));
+      cord(ctx, `M${hand[0]} ${hand[1]}Q${bx - 10} ${hand[1] + 40} ${bx} ${by}`, PAPER, 5, 5);
+      balloon(ctx, bx, by, mix(size, 1.08, pop(seg(a, 0, 300))), 0.08 * f);
+      hero(ctx, v, [nx, ny, 1.2], 'happy');
+    } else if (!fly) {
+      balloon(ctx, 790, 890, size);
+      const reach = (326 - 200) / 1.2 - h.arm[0];
+      hero(ctx, v, [200, 915, 1.2], v.fail ? 'worried' : tense(v), {
+        look: [0.6, -0.8], arms: [undefined, [reach, (handle - 915) / 1.2 - h.arm[1]]],
+      });
+    } else {
+      // Bóng xì hơi kéo nhân vật bay lòng vòng rồi treo lơ lửng.
+      const g = seg(a, 120, 1080);
+      const way = (f) => {
+        const th = TAU * 1.5 * f;
+        return [mix(790, 560, f) - 300 * Math.sin(th) * (1 - f), mix(890, 440, soft(f)) - 130 * (1 - Math.cos(th)) * (1 - f)];
+      };
+      const trail = Array.from({ length: 41 }, (_, i) => way((g * i) / 40)).flat();
+      ctx.setLineDash([4, 30]);
+      cord(ctx, polyline(trail), PAPER, 10, 6);
+      ctx.setLineDash([]);
+      const [bx, by] = way(g);
+      const k = mix(size, 0.7, g);
+      const swing = 0.5 * Math.cos(TAU * 1.5 * g) * (1 - g) + 0.14;
+      const catchUp = soft(seg(a, 120, 300));
+      const body = [bx - 1.1 * (h.arm[0] + 6), by + 170 - 1.1 * h.arm[1]];
+      const [hx, hy] = [mix(200, body[0], catchUp), mix(915, body[1], catchUp)];
+      cord(ctx, `M${bx} ${by}Q${bx + 22} ${by + 50} ${mix(330, bx, catchUp)} ${mix(780, by + 112, catchUp)}`, PAPER, 5, 5);
+      balloon(ctx, bx, by, k, swing);
+      if (g < 1) for (const d of [0, 1, 2]) puff(ctx, bx + 30 + d * 34, by + 24 + d * 16, 0.34 - d * 0.08);
+      hero(ctx, v, [hx, hy, 1.1], a < 820 ? 'worried' : 'oops', { arms: [[30, -30], [6, -52]], walk: g < 1 ? g * 24 : 1.1 });
+    }
+  },
+
+  raft(ctx, s, v) {
+    const { a } = v;
+    const full = clamp(s.count, 0, s.need);
+    const bob = v.still || v.done ? 0 : 5 * Math.sin(v.beat * 3);
+    ground(ctx, SKY);
+    sun(ctx, 120, 130);
+    puff(ctx, 340 + 6 * v.beat, 120, 1.1);
+    puff(ctx, 900 + 5 * v.beat, 190, 1.2);
+    ctx.fillStyle = HAZE;
+    ctx.fill(new Path2D('M-20 650Q160 560 330 640Q560 540 760 640Q900 580 1020 640V720H-20Z'));
+    ink(ctx, 'M-20 690q42 -22 85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0V1020H-20Z', WATER, 9);
+
+    const jump = v.done ? seg(a, 0, 380) : 0;
+    const limp = v.fail ? soft(seg(a, 300, 560)) : 0;
+    const drift = v.win ? -30 * soft(seg(a, 400, 1200)) : 0;
+    const [rx, ry] = [628 + drift, 800 + bob];
+    const w = 600 / s.need;
+    // Mỗi lần nhấn phồng một ngăn: đếm được còn mấy ngăn.
+    if (limp < 1) for (let i = 0; i < s.need; i++) {
+      const on = v.win || i < full;
+      const tall = on ? mix(172, 30, limp) : 30;
+      const x = rx - 300 + i * w;
+      ink(ctx, box(x, ry - tall, w, tall + 10, Math.min(w / 2, tall / 2)), i % 2 ? PAPER : RED, 10);
+      if (on && !limp) line(ctx, `M${x + 20} ${ry - tall + 46}q2 -18 14 -22`, i % 2 ? HAZE : PINK, 9);
+      if (!on) line(ctx, `M${x + 22} ${ry - 12}l12 7l12 -9`, INK, 5);
+    }
+
+    const h = CAST[v.hero];
+    if (!v.done) {
+      // Ống thổi từ miệng xuống van.
+      const mouth = [130 + 1.15 * (h.face[0] + 8), 716 + 1.15 * (h.face[1] + (h.mouth ?? 36))];
+      const tube = `M${mouth[0]} ${mouth[1]}C${mouth[0] + 130} ${mouth[1] - 40} 250 ${ry} 326 ${ry - 8}`;
+      ink(ctx, 'M-20 712H262V752H-20Z', WOOD, 10);
+      for (const x of [60, 210]) ink(ctx, box(x, 752, 34, 300), EARTH, 9);
+      hero(ctx, v, [130, 716, 1.15], tense(v), { look: [0.8, 0.5] });
+      cord(ctx, tube, YELLOW, 12, 7);
+      const tap = v.still ? 0 : Math.max(0, Math.sin(v.beat * 13));
+      for (const [r, n] of [[52, 1], [92, 0.6]]) if (v.still || tap < 0.5) cord(ctx, oval(620, 440, r * 1.25, r * 0.55), YELLOW, 10 * n, 6);
+      glove(ctx, 620, 440 - 60 * tap, 1.3);
+    } else {
+      ink(ctx, 'M-20 712H262V752H-20Z', WOOD, 10);
+      for (const x of [60, 210]) ink(ctx, box(x, 752, 34, 300), EARTH, 9);
+      const sit = jump === 1;
+      const seat = v.win ? ry - 168 : mix(ry - 150, ry + 26, limp);
+      const y = mix(716, seat, jump) - 200 * arc(jump);
+      const mood = v.win ? 'happy' : a < 720 ? 'worried' : 'oops';
+      if (limp) {
+        // Phao xẹp thành cái bánh tráng mỏng dính.
+        const [px, py] = [rx, ry + 14];
+        ink(ctx, `M${px - 320} ${py}Q${px - 330} ${py - 44} ${px - 200} ${py - 40}Q${px - 90} ${py - 62} ${px} ${py - 46}Q${px + 120} ${py - 64} ${px + 210} ${py - 38}Q${px + 330} ${py - 40} ${px + 318} ${py + 4}Q${px + 290} ${py + 48} ${px + 150} ${py + 40}Q${px + 40} ${py + 64} ${px - 90} ${py + 46}Q${px - 290} ${py + 52} ${px - 320} ${py}Z`, CREAM, 11);
+        for (let i = 0; i < 26; i++) {
+          const t = i * 2.4;
+          const r = Math.sqrt((i + 0.5) / 26);
+          ink(ctx, oval(px + 285 * r * Math.cos(t), py + 32 * r * Math.sin(t), 6, 4), i % 3 ? BROWN : ORANGE, 0);
+        }
+      }
+      if (v.win) cheer(ctx, rx, seat - 130, 185, seg(a, 420, 680));
+      hero(ctx, v, [mix(130, rx, jump), y, 1.2, 1.2 * (1 - 0.14 * arc(seg(a, 380, 560)))], mood, {
+        sit, arms: sit && v.fail ? [[46, 30], [46, 30]] : undefined,
+      });
+      if (v.fail && a > 300 && a < 760) for (const d of [-1, 1]) for (const i of [0, 1, 2]) {
+        const f = seg(a, 300 + i * 70, 620 + i * 70);
+        puff(ctx, rx + d * (300 + 130 * f), ry - 30 - 40 * i * f, 0.55 * arc(f) + 0.01);
+      }
+    }
+    const front = ry + (v.fail ? 34 : 8);
+    ink(ctx, `M-20 ${front}q42 -22 85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0V1020H-20Z`, WATER, 9);
+    for (const [x, y] of [[180, 900], [470, 950], [760, 890]]) line(ctx, `M${x - 40} ${y}q20 -18 40 0t40 0`, FOAM, 9);
+  },
+
+  jump(ctx, s, v) {
+    const { a } = v;
+    const [X, Y, R] = [300, 760, 62];
+    ground(ctx, SKY);
+    sun(ctx, 850, 140);
+    puff(ctx, 200 + 6 * v.beat, 140, 1.2);
+    puff(ctx, 560 + 5 * v.beat, 230, 0.9);
+    ink(ctx, 'M-20 700Q230 560 480 670T1020 600V800H-20Z', GRASS, 9);
+    ink(ctx, `M-20 ${Y}H1020V1020H-20Z`, CREAM, 11);
+    line(ctx, 'M60 850h120M330 920h150M620 850h110M840 940h90', '#E3C98F', 10);
+
+    const lift = v.fail ? mix(s.height, 0, seg(a, 0, 120)) : v.win ? mix(s.height, 0, soft(seg(a, 0, 220))) : s.height;
+    const y = Y - 270 * lift;
+    ink(ctx, oval(X, Y + 22, mix(84, 50, lift), 13), '#D3B77E', 0);
+
+    // Quả vừa chạm chân là quả gần nhân vật nhất.
+    const hit = v.fail ? s.melons.reduce((b, x, i) => (Math.abs(x - X) < Math.abs(s.melons[b] - X) ? i : b), 0) : -1;
+    s.melons.forEach((mx, i) => {
+      if (i === hit && a > 90) return;
+      const x = v.win ? mx - a * 0.7 : mx;
+      if (x > -80 && x < 1080) melon(ctx, x, Y - R, R, (x - X) / R);
+    });
+
+    if (!v.done) {
+      const next = s.hits.findIndex((ms) => ms > v.now);
+      const close = next >= 0 && s.hits[next] - v.now < v.limit * 0.13;
+      if (close && !s.height) for (const d of [0, 1]) {
+        cord(ctx, `M${X - 44} ${Y - 290 - d * 48}l44 -40l44 40`, YELLOW, 14, 8);
+      }
+      const up = s.height > 0;
+      hero(ctx, v, [X, y, 1.2], up ? 'happy' : tense(v), {
+        look: [0.9, 0.4], walk: up || v.still ? undefined : v.beat * 13, arms: up ? [[34, -34], [34, -34]] : undefined,
+      });
+      if (up) line(ctx, `M${X - 50} ${y + 26}v34M${X} ${y + 34}v40M${X + 50} ${y + 26}v34`, PAPER, 10);
+      return;
+    }
+    const h = CAST[v.hero];
+    if (v.win) {
+      const hop = 60 * arc(seg(a, 500, 800));
+      cheer(ctx, X, Y - 150 - hop, 190, seg(a, 420, 700));
+      hero(ctx, v, [X, y - hop, 1.2], 'happy');
+      const k = pop(seg(a, 260, 520));
+      if (a > 300) melonSlice(ctx, X + 1.2 * (h.arm[0] + 34) + 42, y - hop + 1.2 * (h.arm[1] - 48) - 22, Math.max(0.1, k), 0.15);
+      return;
+    }
+    const squash = 1 - 0.18 * arc(seg(a, 640, 860));
+    if (a > 90) for (const [dx, dy, r] of [[-190, 34, 0.4], [170, 60, -0.3], [-90, 110, 2.9], [250, 20, 0.2]]) {
+      const f = seg(a, 90, 640);
+      melonSlice(ctx, X + dx * f, mix(Y - 60, Y + dy, f * f) - 190 * arc(f), 0.62, r * (3 - 2 * f));
+    }
+    hero(ctx, v, [X, y - 46 * arc(seg(a, 60, 380)), 1.2, 1.2 * squash], a < 700 ? 'worried' : 'oops', {
+      look: a < 700 ? [0, -0.9] : [0, 0],
+    });
+    if (a > 90 && a < 330) burst(ctx, X + 30, Y - 70, 50 + 80 * seg(a, 90, 330), '#E8503A');
+    if (a > 90) {
+      // Nửa vỏ dưa bay lên rồi úp xuống đầu.
+      const f = seg(a, 90, 680);
+      const top = Y - 1.2 * 196 * squash;
+      place(ctx, [X + 90 * arc(f), mix(Y - 70, top + 34, f) - 330 * arc(f), 1.3, 1.3, mix(-TAU, 0.08, f)], () => {
+        const rind = 'M-76 14Q-78 -66 0 -70Q78 -66 76 14L54 0L34 16L12 0L-10 16L-32 0L-54 16Z';
+        ink(ctx, rind, '#6CC06A', 0);
+        line(ctx, 'M-46 -6Q-48 -40 -28 -58M0 -6V-62M46 -6Q48 -40 28 -58', STRIPE, 12);
+        ink(ctx, rind, null, 9);
+        line(ctx, 'M-66 10L-54 1L-32 1L-10 14L12 1L34 14L54 1L68 9', '#E8503A', 5);
+      });
+    }
+  },
+
+  stones(ctx, s, v) {
+    const { a } = v;
+    ground(ctx, WATER);
+    for (let i = 0; i < 9; i++) {
+      const [x, y] = [90 + ((i * 370) % 900), 90 + i * 92];
+      line(ctx, `M${x - 40} ${y}q20 -18 40 0t40 0`, FOAM, 9);
+    }
+    ink(ctx, 'M-20 950Q240 916 500 944T1020 930V1020H-20Z', GRASS, 10);
+    const R = 88;
+    const last = s.stones.length - 1;
+    const on = Math.min(s.next, last + 1) - 1; // phiến đang đứng, -1 là còn trên bờ
+    const spot = (i) => (i < 0 ? [500, 985] : [s.stones[i].x, s.stones[i].y + 6]);
+    const from = spot(v.win ? on - 1 : on);
+    const k = v.win ? soft(seg(a, 0, 260)) : 0;
+    const to = spot(on);
+    const [x, y] = [mix(from[0], to[0], k), mix(from[1], to[1], k) - 90 * arc(k)];
+
+    // Hụt chân: rơi xuống nước ngay trước phiến đang đứng, không che số của phiến khác.
+    const fall = v.fail ? seg(a, 60, 380) : 0;
+    const wet = [from[0], Math.min(from[1] + 165, 875)];
+
+    s.stones.forEach((o, i) => {
+      place(ctx, [o.x, o.y], () => {
+        ink(ctx, oval(0, 20, R + 18, R * 0.82), FOAM, 0);
+        ink(ctx, oval(0, 16, R, R * 0.76), SLATE, 11);
+        ink(ctx, oval(0, 0, R, R * 0.76), i <= on ? '#8FBF9B' : METAL, 11);
+        if (i <= on) line(ctx, 'M-44 -34q14 -14 28 -14M20 46q18 -4 28 -16', PAPER, 8);
+      });
+    });
+    if (!v.fail) hero(ctx, v, [x, y, 0.74], v.win ? 'happy' : tense(v), { look: [0, 0.4] });
+    s.stones.forEach((o, i) => {
+      if (i <= on) return;
+      place(ctx, [o.x, o.y, 1.25], () => {
+        line(ctx, DIGITS[i], PAPER, 23);
+        line(ctx, DIGITS[i], INK, 11);
+      });
+    });
+    if (v.win) cheer(ctx, x, y - 90, 130, seg(a, 260, 560));
+    if (v.keys && !v.done && s.stones[s.pick]) chosen(ctx, s.stones[s.pick].x, s.stones[s.pick].y + 4, 112);
+    if (!v.fail) return;
+
+    if (fall < 1) {
+      hero(ctx, v, [mix(from[0], wet[0], fall), mix(from[1], wet[1], fall * fall) - 120 * arc(fall), 0.9, 0.9, 0.5 * Math.sin(fall * 9)], 'worried', { arms: [[34, -40], [34, -40]] });
+      return;
+    }
+    const [wx, wy] = wet;
+    const rise = soft(seg(a, 440, 720));
+    const feet = wy + 40 + 110 * (1 - rise);
+    ink(ctx, oval(wx, wy + 14, 150, 44), FOAM, 9);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-20, -20, 1040, wy + 34);
+    ctx.clip();
+    hero(ctx, v, [wx, feet, 1.15], a < 640 ? 'worried' : 'oops', { arms: [[40, 26], [40, 26]] });
+    ctx.restore();
+    ink(ctx, `M${wx - 118} ${wy + 6}q30 26 59 6t59 0t59 0t59 -6Q${wx + 110} ${wy + 50} ${wx} ${wy + 52}Q${wx - 110} ${wy + 50} ${wx - 118} ${wy + 6}Z`, WATER, 8);
+    if (a > 640) for (const [dx, dy] of [[-104, -150], [108, -120], [-120, -70], [118, -190]]) {
+      ink(ctx, `M${wx + dx} ${wy + dy - 16}q15 24 0 25q-15 -1 0 -25Z`, JET, 6);
+    }
+    if (a < 640) for (const d of [-2, -1, 1, 2]) {
+      const p = seg(a, 380, 640);
+      ink(ctx, oval(wx + d * (40 + 60 * p), wy - 170 * arc(p), 18), FOAM, 8);
+    }
+    const f = seg(a, 700, 960);
+    if (f) frog(ctx, mix(wx + 260, wx, f), mix(wy + 30, feet - 1.15 * 196 + 6, f) - 170 * arc(f), 1);
+  },
+
+  plates(ctx, s, v) {
+    const { a } = v;
+    ground(ctx, '#F7DFB5');
+    for (let x = 70; x < 1000; x += 170) line(ctx, `M${x} -10V880`, '#EBCB95', 8);
+    ink(ctx, 'M-20 890H1020V1020H-20Z', EARTH, 10);
+    // Đồng hồ đĩa sắp đổ: thanh đầy dần, có vạch và chồng đĩa nghiêng ở cuối.
+    const meter = box(270, 60, 400, 46, 23);
+    ink(ctx, meter, PAPER, 0);
+    ctx.save();
+    ctx.clip(meter);
+    const fill = box(270, 60, 400 * clamp(s.off), 46);
+    ink(ctx, fill, ORANGE, 0);
+    ctx.restore();
+    if (s.off > 0) {
+      ctx.save();
+      ctx.clip(meter);
+      hatch(ctx, fill, [270, 60, 670, 106], INK, 6, 30);
+      ctx.restore();
+    }
+    ink(ctx, meter, null, 10);
+    for (const i of [0, 1, 2]) plate(ctx, 752 + i * 12, 100 - i * 24, i, 0.1 + i * 0.14, 0.42);
+
+    const h = CAST[v.hero];
+    const K = 1.15;
+    const floor = 945;
+    const hx = clamp(s.hand, 0, 1000);
+    const wob = v.still || v.done ? 0 : Math.sin(v.beat * 9) * (2 + 14 * s.off);
+    const top = 420;
+    if (!v.done) {
+      // Vùng đặt tay: dải gạch chéo dưới chồng đĩa, rộng đúng mức cho phép.
+      const band = box(s.x - 180, 676, 360, 48, 24);
+      ink(ctx, band, '#5CCB8F', 0);
+      hatch(ctx, band, [s.x - 180, 676, s.x + 180, 724], INK, 6, 30);
+      ink(ctx, band, null, 9);
+      ctx.setLineDash([14, 26]);
+      line(ctx, `M${s.x - 170} 470V664M${s.x + 170} 470V664`, INK, 7);
+      ctx.setLineDash([]);
+    }
+    const both = [-1, 1].map((d) => [32 - h.arm[0], (700 - floor) / K - h.arm[1]]);
+    const pole = (x) => cord(ctx, `M${hx} 700Q${mix(hx, x, 0.2)} ${top + 110} ${x} ${top + 22}`, WOOD, 13, 7);
+
+    if (v.fail) {
+      const g = seg(a, 0, 1100);
+      const mood = a < 620 ? 'worried' : 'oops';
+      cord(ctx, `M${hx + 100 * seg(a, 100, 400)} ${mix(560, 930, seg(a, 100, 400) ** 2)}h150`, WOOD, 13, 7);
+      // Đĩa nhựa: rơi xuống rồi nảy tưng tưng, một cái úp lên đầu.
+      PLATES.forEach((_, i) => {
+        const start = [s.x + (i - 2) * 8, top - i * 27];
+        if (i === 5) {
+        hero(ctx, v, [hx, floor, K], mood, { arms: a < 260 ? both : undefined, look: a < 620 ? [0, -0.8] : [0, 0] });
+          const f = seg(a, 0, 640);
+          const head = floor - K * 200;
+          plate(ctx, mix(start[0], hx, f), mix(start[1], head, f) - 150 * arc(f), i, mix(-TAU, 0.12, f));
+          return;
+        }
+        const goal = clamp(hx + [-330, -190, 200, 330, 60][i], 110, 890);
+        const f = clamp(g * 1.15 - i * 0.03);
+        const height = f < 0.36 ? 1 - (f / 0.36) ** 2 : f < 0.72 ? 0.46 * arc((f - 0.36) / 0.36) : 0.16 * arc((f - 0.72) / 0.28);
+        const rest = 955 - (i % 2) * 40;
+        const end = [0.12, -0.5, 0.45, -0.14, 0.05][i];
+        const x = mix(start[0], goal, f);
+        const py = mix(rest, start[1], height);
+        plate(ctx, x, py, i, end * f + (1 - f) * TAU * (i % 2 ? 1 : -1));
+        if (f > 0.34 && a < END) line(ctx, `M${x - 80} ${rest + 18}q-20 -8 -26 -24M${x + 80} ${rest + 18}q20 -8 26 -24`, INK, 7);
+      });
+      return;
+    }
+    const k = v.win ? soft(seg(a, 0, 400)) : 0;
+    const x = mix(s.x, hx, k);
+    const base = mix(top, 684, k);
+    if (v.win) cheer(ctx, hx, base - 80, 190, seg(a, 420, 700));
+    if (k < 0.5) pole(x);
+    const lean = (x - hx) / 150;
+    hero(ctx, v, [hx, floor, K], v.win ? 'happy' : tense(v), { arms: v.win ? both.map(([dx, dy]) => [dx + 34 * k, dy]) : both, look: [clamp(lean, -1, 1), -0.8] });
+    PLATES.forEach((_, i) => plate(ctx, x + (lean * 5 * (1 - k) + wob) * i, base - i * 27, i, v.win ? 0 : wob * 0.004 * i));
+    if (!v.done) ink(ctx, oval(hx, 700, 17), YELLOW, 9);
+  },
+
+  dodge(ctx, s, v) {
+    const { a } = v;
+    const X = [200, 500, 800];
+    const FLOOR = 890;
+    ground(ctx, '#E9D9F2');
+    for (const x of [350, 650]) line(ctx, `M${x} -10V800`, '#C9B3DA', 9);
+    ink(ctx, 'M-20 800H1020V1020H-20Z', WOOD, 10);
+    X.forEach((x) => ink(ctx, oval(x, FLOOR, 136, 46), CREAM, 9));
+
+    const next = v.done ? -1 : s.waves.findIndex((w) => w.at > v.now);
+    if (next >= 0) {
+      // Bóng gối lớn dần trên sàn, gạch chéo; làn trống để nguyên.
+      const w = s.waves[next];
+      const k = clamp(w.y / 700);
+      if (w.y > -150) w.lanes.forEach((bad, i) => {
+        if (!bad) return;
+        const shade = oval(X[i], FLOOR, mix(74, 132, k), mix(25, 44, k));
+        ink(ctx, shade, '#8B78A6', 0);
+        hatch(ctx, shade, [X[i] - 136, FLOOR - 46, X[i] + 136, FLOOR + 46], INK, 7, 30);
+        ink(ctx, shade, null, 8);
+        cord(ctx, `M${X[i] - 34} 950l34 30l34 -30`, ORANGE, 12, 7);
+      });
+    }
+
+    const x = X[s.lane];
+    const hop = v.win ? 50 * arc(seg(a, 260, 560)) : 0;
+    const buried = v.fail ? soft(seg(a, 120, 620)) : 0;
+    if (!v.done) chosen(ctx, x, FLOOR - 98, 142);
+    if (v.win) {
+      const k = pop(seg(a, 0, 300));
+      if (k > 0) for (const [dx, dy, c, r] of [[-90, 22, BLUE, 0.1], [90, 26, YELLOW, -0.1], [0, -34, PINK, 0.04]]) pillow(ctx, x + dx, FLOOR + dy, r, c, Math.max(0.05, k));
+      cheer(ctx, x, FLOOR - 210 - hop, 175, seg(a, 420, 700));
+    }
+    hero(ctx, v, [x, FLOOR + 8 - (v.win ? 80 * soft(seg(a, 0, 260)) : 0) - hop, 1.12, 1.12 * (1 - 0.2 * arc(seg(v.fail ? a : 0, 60, 300)))], v.win ? 'happy' : v.fail ? (a < 700 ? 'worried' : 'oops') : tense(v), {
+      look: v.done ? [0, 0] : [0, -0.8], arms: v.fail ? [[34, -20], [34, -20]] : undefined,
+    });
+
+    s.waves.forEach((w, n) => {
+      const gone = w.at > v.now ? -1 : v.now + a - w.at; // ms sau khi gối tới nơi; -1: đợt chưa tới, thua thì rút lên
+      if (gone > (v.still ? 0 : 260) || (v.win && a >= END)) return;
+      const k = clamp(gone / 260);
+      if (w.y > -120) w.lanes.forEach((bad, i) => {
+        if (bad) pillow(ctx, X[i], Math.min(w.y, 700) + 190 * k - (gone < 0 ? a : 0), (i + n) % 2 ? 0.1 : -0.1, [PINK, YELLOW, BLUE][(i + n) % 3], 1.25 - 0.9 * k);
+      });
+    });
+
+    if (v.fail) {
+      // Gối bục, lông vũ rơi thành đống tới mắt.
+      if (a < 340) burst(ctx, x, 670, 60 + 60 * seg(a, 0, 340), PAPER);
+      const eyes = FLOOR + 8 + 1.12 * CAST[v.hero].face[1];
+      let n = 0;
+      for (let row = 0; row < 5; row++) for (let i = 0; i <= 8 - row; i++) {
+        n++;
+        const half = 235 - row * 34;
+        const px = x + mix(-half, half, i / (8 - row));
+        const py = FLOOR + 84 - row * 40;
+        if (Math.hypot((px - x) / 100, (py - 45 - eyes) / 84) < 1) continue;
+        const f = seg(a, 140 + row * 90 + (n % 4) * 40, 460 + row * 90 + (n % 4) * 40);
+        if (f) feather(ctx, px + 50 * Math.sin(f * 6 + n) * (1 - f), mix(py - 420, py, f), (n % 5 - 2) * 0.5 + (1 - f) * 3, 1.15);
+      }
+      if (buried) for (const [dx, dy, r] of [[-230, -390, 0.7], [210, -430, -0.6], [-120, -520, 1.4], [120, -330, 0.3]]) feather(ctx, x + dx * buried, FLOOR + mix(-200, dy, buried), r * (2 - buried), 0.8);
+      if (a > 420) feather(ctx, x + 6, mix(200, FLOOR - 1.12 * 192, soft(seg(a, 420, 900))), 0.4, 1);
+    }
+  },
+
+  faucet(ctx, s, v) {
+    const { a } = v;
+    const { x, y, dir } = s;
+    const f = v.win ? 1 : clamp(s.turn / 540);
+    ground(ctx, '#D8EBEF');
+    let tiles = '';
+    for (let i = 1; i < 8; i++) tiles += `M-10 ${i * 125}H1010M${i * 125} -10V1010`;
+    line(ctx, tiles, '#BCD9E0', 7);
+
+    // Ống và dòng nước nằm sau tay vặn; vặn tới đâu nước nhỏ tới đó.
+    const spout = y + 215;
+    cord(ctx, `M${x} -20V${spout - 70}`, METAL, 78, 11);
+    line(ctx, `M${x - 20} -20V${spout - 60}`, PAPER, 10);
+    const level = v.win ? mix(mix(965, 915, v.u), 975, soft(seg(a, 0, 600))) : mix(965, 915, v.u);
+    if (!v.win) {
+      const w = mix(76, 16, f);
+      const wave = v.still ? 0 : 5 * Math.sin(v.beat * 18);
+      ink(ctx, `M${x - w / 2} ${spout - 10}Q${x - w / 2 - 6 + wave} ${spout + 100} ${x - w / 2} ${level + 20}H${x + w / 2}Q${x + w / 2 + 6 + wave} ${spout + 100} ${x + w / 2} ${spout - 10}Z`, JET, 9);
+      if (w > 34) line(ctx, `M${x - w / 6} ${spout + 20}V${level - 10}`, FOAM, 9);
+    }
+    ink(ctx, box(x - 66, spout - 42, 132, 46, 12), SLATE, 10);
+
+    const side = x > 500 ? -1 : 1;
+    const hx = side > 0 ? 885 : 115;
+    const water = (top) => ink(ctx, `M-20 ${top}q42 -22 85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0t85 0V1020H-20Z`, WATER, 9);
+    const hop = v.win ? 40 * arc(seg(a, 300, 620)) : 0;
+    if (v.win) cheer(ctx, hx, 850 - hop, 150, seg(a, 420, 700));
+    if (!v.fail) hero(ctx, v, [hx, 975 - hop, 0.95], v.win ? 'happy' : tense(v), { look: [-side * 0.8, -0.8] });
+    water(level);
+    if (!v.win) blob(ctx, [[x - 60, level, 22], [x - 26, level - 10, 28], [x + 20, level - 8, 30], [x + 58, level, 22]], FOAM, 7);
+
+    // Vòng chỉ chiều: phần đã vặn thì dày và vàng, mũi tên lớn ở cuối.
+    const R = 232;
+    const ang = (k) => -Math.PI / 2 + dir * mix(0.32, 5.55, k);
+    const ring = (k0, k1) => {
+      const p = new Path2D();
+      p.arc(x, y, R, ang(k0), ang(k1), dir < 0);
+      return p;
+    };
+    const tip = (k, size, fill) => place(ctx, [x + R * Math.cos(ang(k)), y + R * Math.sin(ang(k)), size, size, ang(k) + (dir * Math.PI) / 2], () =>
+      ink(ctx, 'M-22 -44L52 0L-22 44Q-6 0 -22 -44Z', fill, 10));
+    if (!v.done) {
+      cord(ctx, ring(0, 1), PAPER, 16, 9);
+      if (f > 0) cord(ctx, ring(0, f), YELLOW, 24, 9);
+      const run = v.still ? 0 : (v.beat * 0.35) % 0.3;
+      for (const k of [0.08, 0.38, 0.68]) tip(k + run, 0.62, ORANGE);
+      tip(1, 1.1, ORANGE);
+    }
+    const spin = (s.angle / 180) * Math.PI + (v.win ? dir * 0.5 * soft(seg(a, 0, 200)) : 0);
+    place(ctx, [x, y, 1, 1, spin], () => {
+      cord(ctx, 'M0 -120V120M-104 -60L104 60M-104 60L104 -60', RED, 24, 9);
+      const rim = oval(0, 0, 132);
+      cord(ctx, rim, RED, 32, 10);
+      line(ctx, 'M-84 -96Q-56 -122 -20 -128', PINK, 9);
+      ink(ctx, oval(0, 0, 40), YELLOW, 10);
+      if (!v.done) glove(ctx, 0, -104, 0.72);
+    });
+    if (v.win) {
+      const d = v.still ? 1 : seg(a, 250, 700);
+      if (d < 1) ink(ctx, `M${x} ${mix(spout + 8, level - 30, d * d)}q22 38 0 40q-22 -2 0 -40Z`, JET, 8);
+    }
+
+    if (v.fail) {
+      // Căn phòng thành bồn tắm bọt.
+      const up = soft(seg(a, 0, 420));
+      const top = mix(level, 800, up);
+      const by = mix(1300, 880, pop(seg(a, 200, 560)));
+      const mood = a < 640 ? 'worried' : 'oops';
+      if (a < 420) hero(ctx, v, [mix(hx, 500, up), mix(975, 860, up) - 160 * arc(up), 1.1], 'worried', { arms: [[30, -40], [30, -40]] });
+      water(top);
+      if (a >= 420) hero(ctx, v, [500, by - 40, 1.5], mood, { arms: [[52, 4], [52, 4]] });
+      if (a > 200) {
+        place(ctx, [500, by], () => {
+          for (const d of [-1, 1]) ink(ctx, oval(d * 190, 92, 34, 26), YELLOW, 10);
+          ink(ctx, 'M-330 -90H330Q316 84 200 92H-200Q-316 84 -330 -90Z', PAPER, 12);
+          line(ctx, 'M-270 -30Q-250 40 -190 56', HAZE, 13);
+        });
+        const g = pop(seg(a, 420, 760));
+        if (g > 0.05) {
+          const foam = [[-330, -92, 44], [-262, -118, 52], [-186, -100, 44], [-116, -112, 46], [-40, -92, 40], [36, -96, 42], [112, -110, 46], [190, -122, 54], [268, -104, 48], [334, -88, 42], [-352, -20, 32], [330, -26, 34]];
+          blob(ctx, foam.map(([fx, fy, r]) => [500 + fx, by + fy, r * g]), PAPER, 9);
+          for (const [fx, fy] of foam) line(ctx, `M${500 + fx - 18} ${by + fy - 6}q4 -16 18 -18`, HAZE, 7);
+          // Mũ bọt.
+          const head = by - 40 - 1.5 * 200;
+          blob(ctx, [[-46, 6, 30], [0, -10, 40], [46, 4, 32], [10, -48, 28]].map(([fx, fy, r]) => [500 + fx, head + fy, r * g]), PAPER, 9);
+          duckling(ctx, 712, by - 128, -1, 0.72 * g, null);
+        }
+        for (const [bx, dy, r] of [[150, 480, 30], [250, 610, 20], [820, 560, 34], [740, 690, 18], [900, 420, 22]]) {
+          const k = soft(seg(a, 420, 1150));
+          if (k < 0.02) continue;
+          ink(ctx, oval(bx + 24 * Math.sin(k * 6), by - 130 - (dy - 130) * k, r * pop(seg(a, 420, 640))), 'rgba(255, 255, 255, .55)', 7);
+        }
+      }
+    }
+  },
+
+  maze(ctx, s, v) {
+    const { a } = v;
+    const pts = s.line;
+    const end = pts[pts.length - 1];
+    const lane = polyline(pts.flat());
+    ground(ctx, '#3E8C6C');
+    for (let i = 0; i < 60; i++) {
+      const [x, y] = [30 + (i % 8) * 134 + (Math.floor(i / 8) % 2) * 60, 40 + Math.floor(i / 8) * 132];
+      line(ctx, `M${x - 22} ${y}q22 -26 44 0`, STRIPE, 9);
+    }
+    // Lối đi rộng đúng bằng vùng được kéo (nửa bề rộng 85).
+    line(ctx, lane, INK, 192);
+    line(ctx, lane, CREAM, 170);
+
+    // Ao ở cuối đường.
+    const wave = v.still ? 0 : 4 * Math.sin(v.beat * 3);
+    ink(ctx, oval(...end, 98 + wave, 78 + wave), WATER, 11);
+    line(ctx, `M${end[0] - 58} ${end[1] + 24}q16 -14 32 0t32 0M${end[0] + 8} ${end[1] - 36}q14 -12 28 0`, FOAM, 8);
+    const reed = end[0] > 500 ? 1 : -1;
+    for (const [d, t] of [[72, 120], [98, 88]]) {
+      const rx = end[0] + reed * d;
+      line(ctx, `M${rx} ${end[1] + 26}V${end[1] + 26 - t}`, INK, 13);
+      line(ctx, `M${rx} ${end[1] + 26}V${end[1] + 26 - t}`, GREEN, 5);
+      ink(ctx, box(rx - 11, end[1] - t, 22, 48, 11), BROWN, 6);
+    }
+
+    const [dx, dy] = s.duck;
+    const step = Math.min(s.step, pts.length - 2);
+    // Qua mốc sớm hơn góc một chút, nên vịt có thể còn ở đoạn trước góc.
+    const axis = step && pts[step][0] === pts[step - 1][0] ? 1 : 0;
+    const before = step > 0 && Math.abs(s.duck[axis] - pts[step][axis]) > 1;
+    const goal = pts[before ? step : step + 1];
+    const toward = Math.abs(goal[0] - dx) > 8 ? Math.sign(goal[0] - dx) : end[0] >= dx ? 1 : -1;
+    const h = CAST[v.hero];
+    const K = 0.62;
+    // Nhân vật giữ dây ở đầu đường, lùi ra sau vịt một chút.
+    const back = [Math.sign(pts[0][0] - pts[1][0]), Math.sign(pts[0][1] - pts[1][1])];
+    const home = [clamp(pts[0][0] + back[0] * 140, 60, 940), clamp(pts[0][1] + back[1] * 140 + 50, 150, 985)];
+    const leash = (from) => cord(ctx, polyline([...from, ...pts.slice(0, before ? step : step + 1).flat(), dx, dy]), RED, 7, 5);
+
+    if (!v.done) {
+      // Mũi tên dọc phần đường còn lại.
+      const left = [[dx, dy], ...pts.slice(before ? step : step + 1)];
+      for (let i = 0; i + 1 < left.length; i++) {
+        const [[x0, y0], [x1, y1]] = [left[i], left[i + 1]];
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const rot = Math.atan2(y1 - y0, x1 - x0);
+        const stop = i + 2 === left.length ? len - 110 : len - 40;
+        for (let d = i ? 70 : 105; d <= stop; d += 82) place(ctx, [mix(x0, x1, d / len), mix(y0, y1, d / len), 1, 1, rot], () =>
+          cord(ctx, 'M-12 -22L12 0L-12 22', i ? PAPER : YELLOW, 10, 7));
+      }
+      const hand = [home[0] + K * (h.arm[0] + 24), home[1] + K * (h.arm[1] + 30)];
+      leash(hand);
+      hero(ctx, v, [...home, K], tense(v), { look: [clamp((dx - home[0]) / 200, -1, 1), clamp((dy - home[1]) / 200, -1, 1)] });
+      duckling(ctx, dx, dy + 44, toward, 0.86, v.still ? 0 : v.beat * 9);
+      return;
+    }
+    if (v.win) {
+      const f = soft(seg(a, 0, 360));
+      const swim = [mix(dx, end[0], f), mix(dy, end[1], f) + 34 - 60 * arc(f)];
+      duckling(ctx, ...swim, toward, 0.86, null);
+      if (f === 1) {
+        ink(ctx, `M${end[0] - 62} ${end[1] + 22}q20 16 40 2t40 0t42 -2Q${end[0] + 50} ${end[1] + 48} ${end[0]} ${end[1] + 48}Q${end[0] - 50} ${end[1] + 48} ${end[0] - 62} ${end[1] + 22}Z`, WATER, 7);
+        cheer(ctx, end[0], end[1] - 50, 100, seg(a, 360, 640));
+      }
+      // Nhân vật chạy theo lối đi tới đứng cạnh ao.
+      const g = seg(a, 120, 900) * 3.5;
+      const i = Math.min(3, Math.floor(g));
+      const [p0, p1] = [pts[i], pts[i + 1]];
+      hero(ctx, v, [mix(p0[0], p1[0], g - i), mix(p0[1], p1[1], g - i) + 50, K], 'happy', a < 900 ? { walk: g * 7 } : {});
+      return;
+    }
+    // Vịt thành người dắt: vừa đi vừa kéo nhân vật bằng dây buộc bụng.
+    const f = soft(seg(a, 60, 420));
+    const go = seg(a, 420, 1150);
+    const size = mix(0.86, 2.1, f);
+    const px = mix(mix(dx, 330, f), 690, go);
+    const py = mix(dy + 44, 760, f);
+    const hx = mix(mix(home[0], 150, f), 330, go);
+    const hy = mix(home[1], 770, f) - 60 * arc(f);
+    const waist = [hx, hy - 1.35 * 60];
+    if (f === 1) ink(ctx, oval((px + hx) / 2, 772, 330, 30), 'rgba(0, 0, 0, .18)', 0);
+    hero(ctx, v, [hx, hy, mix(K, 1.35, f), mix(K, 1.35, f), 0.14 * f], a < 640 ? 'worried' : 'oops', { arms: [[34, -6], [34, -6]], walk: go < 1 ? go * 20 : 0.6 });
+    if (f > 0.5) cord(ctx, `M${waist[0] - 62} ${waist[1] - 8}q62 26 124 4Q${mix(waist[0], px, 0.7)} ${waist[1] + 34} ${px - 70} ${py - 62 * 2.1 + 10}`, RED, 10, 7);
+    duckling(ctx, px, py, 1, size, go < 1 ? go * 22 : 0.8);
   },
 };
 
