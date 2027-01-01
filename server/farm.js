@@ -71,7 +71,7 @@ export function createFarm(deps, { players, code, shortYear = false }) {
 
   // --- Helper functions ---
   function playerList() {
-    return members.map((p) => ({
+    return [...members.values()].map((p) => ({
       seat: p.seat,
       score: p.score,
       cropsPlanted: p.cropsPlanted || 0,
@@ -82,7 +82,7 @@ export function createFarm(deps, { players, code, shortYear = false }) {
   }
 
   function getPlayerById(id) {
-    return members.find((p) => p.id === id);
+    return [...members.values()].find((p) => p.id === id);
   }
 
   function broadcastDelta(changedTiles, options = {}) {
@@ -276,7 +276,7 @@ export function createFarm(deps, { players, code, shortYear = false }) {
         if (!cropDef) continue;
         const score = Math.round(cropDef.baseScore * FARM_QUALITY.normal * FARM_SEASON_SCORE_MULT[currentSeason]);
         const seat = Math.floor(i / FARM_GRID_TILES);
-        const player = members.find((p) => p.seat === seat);
+        const player = [...members.values()].find((p) => p.seat === seat);
         if (player) {
           player.score = (player.score || 0) + score;
           player.cropsHarvested = (player.cropsHarvested || 0) + 1;
