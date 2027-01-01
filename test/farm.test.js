@@ -794,11 +794,12 @@ test('player leaving during play ends the game cleanly, not a rematch_failed dro
   assert.notEqual(idle?.reason, 'rematch_failed', 'survivor must not be kicked as if a failed rematch');
 });
 
-test('BUG (critical): createFarm throws ReferenceError because `closed` is never defined (server/farm.js:48)', () => {
+test('createFarm no longer dangles on an undefined `closed` (FIXED: server/farm.js defines it)', () => {
   const shim = globalThis.closed;
   delete globalThis.closed;
   try {
-    assert.throws(() => world(2), ReferenceError);
+    const w = world(2);
+    assert.ok(w.room, 'room constructs without the global shim');
   } finally {
     globalThis.closed = shim;
   }

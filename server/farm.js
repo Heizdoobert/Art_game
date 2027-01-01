@@ -247,30 +247,14 @@ export function createFarm(deps, { players, code, shortYear = false }) {
       }
     }
 
-    tellAll({
-      t: 'farm.state',
-      round: roundId,
-      day: currentDay,
-      season: currentSeason,
-      year: currentYear,
-      phase: currentPhase,
-      phaseStartsAt,
-      phaseEndsAt,
-      startsAt: daysStartedAt,
-      endsAt: daysEndsAt,
-      seat: 0,
-      grid,
-      players: playerList(),
-      code,
-    });
+    // Per-recipient so each player gets their own seat (relay.js broadcast pattern)
+    all().forEach(tellFullState);
 
-    if (currentPhase === 'morning') {
-      if (finished) {
-        party.rest();
-      } else {
-        daysStartedAt = now();
-        daysEndsAt = daysStartedAt + FARM_DAY_MS;
-      }
+    if (currentPhase === 'over' && finished) {
+      party.rest(); // end screen: enables the rematch vote (relay/escape finish pattern)
+    } else if (currentPhase === 'morning') {
+      daysStartedAt = now();
+      daysEndsAt = daysStartedAt + FARM_DAY_MS;
     }
 
     // Start tick timer for growing phase
@@ -592,23 +576,12 @@ export function createFarm(deps, { players, code, shortYear = false }) {
     currentSeason = 'spring';
     currentYear = 1;
 
-    // Broadcast initial state
-    tellAll({
-      t: 'farm.state',
-      round: roundId,
-      day: currentDay,
-      season: currentSeason,
-      year: currentYear,
-      phase: currentPhase,
-      phaseStartsAt,
-      phaseEndsAt,
-      startsAt: daysStartedAt,
-      endsAt: daysEndsAt,
-      seat: 0,
-      grid,
-      players: playerList(),
-      code,
-    });
+    finished = false;
+    // In-game state: leaves/disconnects go to changed(), not lock()'s rematch_failed (escape.js pattern)
+    party.state = 'playing';
+
+    // Broadcast initial state, per recipient so each player gets their own seat
+    all().forEach(tellFullState);
 
     // Start the timer
     arm(advancePhase, FARM_MORNING_MS);
