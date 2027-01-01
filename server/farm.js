@@ -379,26 +379,24 @@ export function createFarm(deps, { players, code, shortYear = false }) {
 
   // --- Validation functions ---
   function validatePlant(p, m) {
-    if (!p) return tell(p, { t: 'error', code: 'wrong_state' });
-    if (currentPhase !== 'morning') return tell(p, { t: 'error', code: 'wrong_phase' });
+    if (!p) return;
+    if (currentPhase !== 'morning') return;
 
     const tileIdx = m.tile;
-    if (tileIdx < 0 || tileIdx >= TOTAL_TILES) return tell(p, { t: 'error', code: 'bad_tile' });
+    if (typeof tileIdx !== 'number' || !Number.isInteger(tileIdx) || tileIdx < 0 || tileIdx >= TOTAL_TILES) return;
 
     const seat = Math.floor(tileIdx / FARM_GRID_TILES);
-    if (seat !== p.seat) return tell(p, { t: 'error', code: 'not_your_tile' });
+    if (seat !== p.seat) return;
 
     const tile = grid[tileIdx];
-    if (tile.crop) return tell(p, { t: 'error', code: 'tile_occupied' });
+    if (tile.crop) return;
 
     const cropDef = FARM_CROPS[m.crop];
-    if (!cropDef) return tell(p, { t: 'error', code: 'bad_crop' });
-    if (cropDef.season !== currentSeason) return tell(p, { t: 'error', code: 'wrong_season' });
+    if (!cropDef) return;
+    if (cropDef.season !== currentSeason) return;
 
     // Rate limit
-    if (now() - (p.lastActionAt || 0) < FARM_ACTION_COOLDOWN_MS) {
-      return tell(p, { t: 'error', code: 'rate_limited' });
-    }
+    if (now() - (p.lastActionAt || 0) < FARM_ACTION_COOLDOWN_MS) return;
     p.lastActionAt = now();
 
     plantCrop(grid, tileIdx, m.crop, currentDay);
@@ -407,22 +405,20 @@ export function createFarm(deps, { players, code, shortYear = false }) {
   }
 
   function validateWater(p, m) {
-    if (!p) return tell(p, { t: 'error', code: 'wrong_state' });
-    if (currentPhase !== 'growing') return tell(p, { t: 'error', code: 'wrong_phase' });
+    if (!p) return;
+    if (currentPhase !== 'growing') return;
 
     const tileIdx = m.tile;
-    if (tileIdx < 0 || tileIdx >= TOTAL_TILES) return tell(p, { t: 'error', code: 'bad_tile' });
+    if (typeof tileIdx !== 'number' || !Number.isInteger(tileIdx) || tileIdx < 0 || tileIdx >= TOTAL_TILES) return;
 
     const seat = Math.floor(tileIdx / FARM_GRID_TILES);
-    if (seat !== p.seat) return tell(p, { t: 'error', code: 'not_your_tile' });
+    if (seat !== p.seat) return;
 
     const tile = grid[tileIdx];
-    if (!tile.crop || tile.stage >= 5) return tell(p, { t: 'error', code: 'bad_tile' });
+    if (!tile.crop || tile.stage >= 5) return;
 
     // Water cooldown per tile
-    if (now() - (tile.lastWateredAt || 0) < FARM_WATER_COOLDOWN_MS) {
-      return tell(p, { t: 'error', code: 'cooldown' });
-    }
+    if (now() - (tile.lastWateredAt || 0) < FARM_WATER_COOLDOWN_MS) return;
 
     waterCrop(tile);
     tile.lastWateredAt = now();
@@ -430,18 +426,18 @@ export function createFarm(deps, { players, code, shortYear = false }) {
   }
 
   function validateHarvest(p, m) {
-    if (!p) return tell(p, { t: 'error', code: 'wrong_state' });
-    if (currentPhase !== 'harvest') return tell(p, { t: 'error', code: 'wrong_phase' });
+    if (!p) return;
+    if (currentPhase !== 'harvest') return;
 
     const tileIdx = m.tile;
-    if (tileIdx < 0 || tileIdx >= TOTAL_TILES) return tell(p, { t: 'error', code: 'bad_tile' });
+    if (typeof tileIdx !== 'number' || !Number.isInteger(tileIdx) || tileIdx < 0 || tileIdx >= TOTAL_TILES) return;
 
     const seat = Math.floor(tileIdx / FARM_GRID_TILES);
-    if (seat !== p.seat) return tell(p, { t: 'error', code: 'not_your_tile' });
+    if (seat !== p.seat) return;
 
     const tile = grid[tileIdx];
-    if (!tile.crop || tile.stage < 5) return tell(p, { t: 'error', code: 'not_ready' });
-    if (tile.harvested) return tell(p, { t: 'error', code: 'already_harvested' });
+    if (!tile.crop || tile.stage < 5) return;
+    if (tile.harvested) return;
 
     const quality = calculateQuality(tile);
     const score = calculateScore(tile.crop, quality, currentSeason);
@@ -467,12 +463,15 @@ export function createFarm(deps, { players, code, shortYear = false }) {
   }
 
   function validateHarvestAll(p) {
-    if (!p) return tell(p, { t: 'error', code: 'wrong_state' });
-    if (currentPhase !== 'harvest') return tell(p, { t: 'error', code: 'wrong_phase' });
+    if (!p) return;
+    if (currentPhase !== 'harvest') return;
+
+    // Rate limit once for the whole action, not per tile
+    if (now() - (p.lastActionAt || 0) < FARM_ACTION_COOLDOWN_MS) return;
+    p.lastActionAt = now();
 
     const startIndex = p.seat * FARM_GRID_TILES;
     const endIndex = startIndex + FARM_GRID_TILES;
-    const results = [];
     const changed = [];
 
     for (let i = startIndex; i < endIndex; i++) {
@@ -483,7 +482,8 @@ export function createFarm(deps, { players, code, shortYear = false }) {
         p.score = (p.score || 0) + score;
         p.cropsHarvested = (p.cropsHarvested || 0) + 1;
 
-        results.push({ crop: tile.crop, quality, score });
+        const harvestResult = { crop: tile.crop, quality, score };
+
         tile.harvested = true;
         tile.crop = null;
         tile.stage = 0;
@@ -493,7 +493,7 @@ export function createFarm(deps, { players, code, shortYear = false }) {
         tile.plantedDay = 0;
         tile.readyAt = 0;
 
-        changed.push({ index: i, ...grid[i], harvestResult: results[results.length - 1] });
+        changed.push({ index: i, ...grid[i], harvestResult });
       }
     }
 
@@ -525,7 +525,10 @@ export function createFarm(deps, { players, code, shortYear = false }) {
   }
 
   function act(p, m) {
-    if (m.round !== roundId) return undefined;
+    if (m.round !== roundId) {
+      tell(p, { t: 'error', code: 'wrong_state' });
+      return false;
+    }
     if (currentPhase === 'over') {
       if (m.t === 'rematch') return party.vote(p);
       return false;
