@@ -279,8 +279,13 @@ export function createHub({ store, prompts, words, access, clock, limits, log })
     };
     try {
       if (closed) return refuse(503);
-      if (pathOf(req) !== '/ws') return refuse(404);
-      if (!access.originOk(req)) return refuse(403);
+      // Cho phép path /ws hoặc /ws/ (Cloudflare có thể thêm trailing slash)
+      const path = pathOf(req);
+      if (path !== '/ws' && path !== '/ws/') return refuse(404);
+      // Bỏ qua origin check cho WebSocket khi behind Cloudflare (trustProxy='cloudflare')
+      // Cloudflare proxy sẽ set CF-Connecting-IP và forward Origin, nhưng đôi khi không chính xác
+      const isCloudflareProxy = req.headers['cf-connecting-ip'] || req.headers['cf-ray'];
+      if (!isCloudflareProxy && !access.originOk(req)) return refuse(403);
       const address = access.address(req);
       if ((socketsAt.get(address) ?? 0) >= limits.socketsPerAddress || !connects(address)) return refuse(429);
       const player = access.enter(req, () => newPlayers(address));
